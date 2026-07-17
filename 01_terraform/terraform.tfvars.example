@@ -1,0 +1,13 @@
+# Copy to terraform.tfvars and fill in real values.
+# terraform.tfvars contains credentials -> only allowed in the internal repo
+# (origin, http://192.168.10.50/homelab/rebuild_2026), never push it to GitHub (public).
+
+proxmox_api_url          = "https://192.168.10.50:8006/api2/json" # CHANGE ME: actual Proxmox API URL
+proxmox_api_token_id     = "terraform@pve!rebuild-2026"           # CHANGE ME
+proxmox_api_token_secret = "REPLACE_ME"                           # CHANGE ME, secret
+
+proxmox_node = "hp1" # CHANGE ME: exact node name from the Proxmox UI (Datacenter -> node)
+
+ssh_public_keys = [
+  "ssh-ed25519 AAAA... raphael@example", # CHANGE ME: your public key
+]

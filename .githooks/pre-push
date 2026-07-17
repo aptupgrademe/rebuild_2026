@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Blocks pushes to the public GitHub remote (public) when the commits being
+# pushed contain typical secret files or private-key material. Internal
+# remotes (origin) are not affected.
+set -euo pipefail
+
+remote_url="$2"
+
+case "$remote_url" in
+  *github.com*) ;;
+  *) exit 0 ;;
+esac
+
+z40="0000000000000000000000000000000000000000"
+blocked=0
+
+filename_pattern='(^|/)(terraform\.tfvars(\.json)?|.*\.auto\.tfvars(\.json)?|.*\.tfstate(\.backup)?|.*\.pem|.*\.key|id_rsa|id_ed25519|id_ecdsa|.*\.p12|.*\.pfx|\.env(\..*)?|secrets?/.*|credentials?(\.json|\.yaml|\.yml)?)$'
+content_pattern='BEGIN (RSA|OPENSSH|EC|DSA|PGP) PRIVATE KEY|AKIA[0-9A-Z]{16}|aws_secret_access_key[[:space:]]*='
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [[ "$local_sha" == "$z40" ]] && continue
+
+  if [[ "$remote_sha" == "$z40" ]]; then
+    range="$local_sha"
+    files=$(git ls-tree -r --name-only "$local_sha")
+    diff_cmd=(git show "$local_sha")
+  else
+    range="$remote_sha..$local_sha"
+    files=$(git diff --name-only "$range" -- . 2>/dev/null || true)
+    diff_cmd=(git diff -U0 "$range" --)
+  fi
+
+  while IFS= read -r f; do
+    [[ -z "$f" ]] && continue
+    if echo "$f" | grep -Eiq "$filename_pattern"; then
+      echo "pre-push: '$f' looks like a secret file and would be pushed to GitHub. Push aborted." >&2
+      blocked=1
+    fi
+  done <<< "$files"
+
+  if "${diff_cmd[@]}" 2>/dev/null | grep -E '^\+' | grep -Eiq "$content_pattern"; then
+    echo "pre-push: possible private key / AWS key content found in the diff for $range. Push aborted." >&2
+    blocked=1
+  fi
+done
+
+if [[ "$blocked" -eq 1 ]]; then
+  echo "Push to GitHub (public) aborted due to possible credentials. Override with 'git push --no-verify' if you're absolutely sure (not recommended)." >&2
+  exit 1
+fi
+
+exit 0
