@@ -1,0 +1,53 @@
+---
+# =============================================================================
+# Helm – installed from the official release tarball (get.helm.sh), same
+# pattern as www_k3s's install_helm.yml, so upgrades are a simple version-pin
+# bump (helm_version in inventory/group_vars/all.yml).
+# =============================================================================
+
+- name: Helm | Check if helm binary already exists
+  ansible.builtin.stat:
+    path: /usr/local/bin/helm
+  register: helm_binary
+
+# Strip the +g<hash> build suffix (e.g. "v3.20.1+ga2369ca") so this compares
+# equal to the clean helm_version pin (e.g. "v4.2.3").
+- name: Helm | Check installed helm version
+  ansible.builtin.shell: helm version --short 2>/dev/null | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | head -1
+  register: helm_installed_version
+  changed_when: false
+  failed_when: false
+
+- name: Helm | Download release tarball (install or upgrade to {{ helm_version }})
+  ansible.builtin.get_url:
+    url: "https://get.helm.sh/helm-{{ helm_version }}-linux-amd64.tar.gz"
+    dest: /tmp/helm.tar.gz
+    mode: "0644"
+  when: not helm_binary.stat.exists or (helm_installed_version.stdout | trim) != helm_version
+  register: helm_download
+
+- name: Helm | Extract release tarball
+  ansible.builtin.unarchive:
+    src: /tmp/helm.tar.gz
+    dest: /tmp
+    remote_src: true
+  when: helm_download.changed | default(false)
+
+- name: Helm | Install/upgrade binary to /usr/local/bin
+  ansible.builtin.copy:
+    src: /tmp/linux-amd64/helm
+    dest: /usr/local/bin/helm
+    mode: "0755"
+    owner: root
+    group: root
+    remote_src: true
+  when: helm_download.changed | default(false)
+
+- name: Helm | Clean up download/extraction artifacts
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /tmp/helm.tar.gz
+    - /tmp/linux-amd64
+  when: helm_download.changed | default(false)

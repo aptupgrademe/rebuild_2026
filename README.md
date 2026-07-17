@@ -29,7 +29,7 @@ All Linux VMs run Ubuntu Server 26.04 LTS. VM naming follows
   Root CA → Issuing CA), SMB file services
 - **Cloud native**: RKE2 Kubernetes, FluxCD (GitOps), Longhorn, MinIO
 - **Platform**: GitLab (source, container registry, GitOps repo), dev seed VM
-  (Ansible, kubectl)
+  (git, Terraform, Ansible, kubectl, Helm)
 - **Monitoring**: Icinga2 for classic infra, Prometheus/Grafana for
   Kubernetes
 - **Secrets**: Vault/OpenBao (phase 2)
@@ -62,6 +62,8 @@ storage, redundant monitoring stacks, and a dedicated firewall VM.
 
 - [`01_terraform/`](01_terraform/) — Terraform module provisioning the
   initial Proxmox VMs
+- [`02_ansible/`](02_ansible/) — Ansible playbooks configuring those VMs:
+  RKE2 Kubernetes cluster bootstrap, dev/IaC tooling on the seed VM
 
 This is the public repository: code, configuration, and documentation only.
 Real credentials (API tokens, passwords) are kept exclusively in a private

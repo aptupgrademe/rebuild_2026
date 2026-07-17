@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Homelab Rebuild 2026 – Terraform-Modul-Dokumentation</title>
+<style>
+  :root {
+    --bg:       #0f1117;
+    --sidebar:  #161b22;
+    --card:     #1c2128;
+    --border:   #30363d;
+    --accent:   #58a6ff;
+    --accent2:  #3fb950;
+    --warn:     #d29922;
+    --danger:   #f85149;
+    --text:     #e6edf3;
+    --muted:    #8b949e;
+    --code-bg:  #161b22;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    min-height: 100vh;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  nav {
+    width: 260px;
+    min-width: 260px;
+    background: var(--sidebar);
+    border-right: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    padding: 24px 0;
+  }
+  nav .logo {
+    padding: 0 20px 20px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 12px;
+  }
+  nav .logo span { font-size: 11px; color: var(--muted); display: block; margin-top: 4px; }
+  nav .logo strong { font-size: 15px; color: var(--text); }
+  nav .langs { padding: 12px 20px; display: flex; gap: 8px; }
+  nav .langs a {
+    display: inline-block; padding: 3px 8px; font-size: 11px; font-weight: 600;
+    border: 1px solid var(--border); border-radius: 4px; color: var(--muted);
+  }
+  nav .langs a.active { color: var(--accent); border-color: var(--accent); }
+  nav a.navlink {
+    display: block;
+    padding: 6px 20px;
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 13px;
+    border-left: 3px solid transparent;
+    transition: color .15s, border-color .15s;
+  }
+  nav a.navlink:hover, nav a.navlink.active { color: var(--accent); border-left-color: var(--accent); }
+  nav .section-label {
+    padding: 16px 20px 4px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: var(--muted);
+  }
+
+  main {
+    flex: 1;
+    padding: 40px 48px;
+    max-width: 960px;
+  }
+  h1 { font-size: 28px; font-weight: 700; margin-bottom: 8px; }
+  h2 {
+    font-size: 20px; font-weight: 600;
+    margin: 48px 0 16px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+  }
+  h3 { font-size: 16px; font-weight: 600; margin: 28px 0 10px; color: var(--accent); }
+  h4 { font-size: 14px; font-weight: 600; margin: 20px 0 8px; color: var(--text); }
+  p  { margin-bottom: 12px; color: var(--text); }
+  ul, ol { padding-left: 22px; margin-bottom: 12px; }
+  li { margin-bottom: 4px; }
+  a  { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  .subtitle { color: var(--muted); font-size: 14px; margin-bottom: 32px; }
+
+  code {
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    font-size: 12.5px;
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 5px;
+    color: #e6edf3;
+  }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 20px;
+    overflow-x: auto;
+    margin: 12px 0 20px;
+    font-size: 12.5px;
+    line-height: 1.7;
+  }
+  pre code { background: none; border: none; padding: 0; font-size: inherit; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px 24px;
+    margin: 16px 0;
+  }
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    margin: 16px 0;
+  }
+  .card-grid .card { margin: 0; }
+  .card .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 4px; }
+  .card .value { font-size: 14px; font-weight: 600; }
+  .card .value code { background: none; border: none; font-size: 13px; padding: 0; color: var(--accent); }
+
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 20px;
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+  .badge-green  { background: #1a3a1a; color: var(--accent2); border: 1px solid #2ea04380; }
+  .badge-blue   { background: #0d2137; color: var(--accent);  border: 1px solid #58a6ff40; }
+  .badge-yellow { background: #2d1f00; color: var(--warn);    border: 1px solid #d2992240; }
+  .badge-red    { background: #2d0f0f; color: var(--danger);  border: 1px solid #f8514940; }
+
+  .callout {
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin: 16px 0;
+    border-left: 4px solid;
+    font-size: 14px;
+  }
+  .callout-info    { background: #0d2137; border-color: var(--accent); }
+  .callout-warn    { background: #2d1f00; border-color: var(--warn); }
+  .callout-danger  { background: #2d0f0f; border-color: var(--danger); }
+  .callout-success { background: #0d2416; border-color: var(--accent2); }
+  .callout strong  { display: block; margin-bottom: 4px; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 16px 0 24px;
+    font-size: 13.5px;
+  }
+  th {
+    background: var(--card);
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    padding: 10px 14px;
+    text-align: left;
+    border-bottom: 2px solid var(--border);
+  }
+  td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #1c2128; }
+
+  .arch {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 24px;
+    font-family: "SFMono-Regular", Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.8;
+    overflow-x: auto;
+    color: #e6edf3;
+  }
+  .arch .c-internet  { color: #58a6ff; }
+  .arch .c-ingress   { color: #79c0ff; }
+  .arch .c-pod       { color: #3fb950; }
+  .arch .c-host      { color: #d29922; }
+  .arch .c-storage   { color: #a371f7; }
+
+  .steps { counter-reset: step; list-style: none; padding: 0; }
+  .steps li {
+    counter-increment: step;
+    padding: 10px 0 10px 48px;
+    position: relative;
+    border-bottom: 1px solid var(--border);
+  }
+  .steps li:last-child { border-bottom: none; }
+  .steps li::before {
+    content: counter(step);
+    position: absolute;
+    left: 0;
+    top: 10px;
+    width: 28px;
+    height: 28px;
+    background: var(--card);
+    border: 2px solid var(--accent);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 28px;
+    text-align: center;
+  }
+
+  section { scroll-margin-top: 24px; }
+
+  @media (max-width: 768px) {
+    nav { display: none; }
+    main { padding: 24px 20px; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">
+    <strong>rebuild_2026</strong>
+    <span>Terraform-Modul-Dokumentation</span>
+  </div>
+  <div class="langs">
+    <a href="terraform-operations.html">EN</a>
+    <a class="active" href="terraform-betrieb.html">DE</a>
+    <a href="terraform-exploitation.html">FR</a>
+  </div>
+
+  <div class="section-label">Grundlagen</div>
+  <a class="navlink" href="#ueberblick">Überblick</a>
+  <a class="navlink" href="#architektur">Architektur</a>
+  <a class="navlink" href="#funktionsweise">Funktionsweise</a>
+
+  <div class="section-label">Konfiguration</div>
+  <a class="navlink" href="#dateien">Dateien &amp; Variablen</a>
+  <a class="navlink" href="#inventar">VM-Inventar</a>
+
+  <div class="section-label">Sicherheit</div>
+  <a class="navlink" href="#sicherheit">Credentials &amp; Git-Remotes</a>
+  <a class="navlink" href="#hook">Push-Schutz-Hook</a>
+
+  <div class="section-label">Betrieb</div>
+  <a class="navlink" href="#befehle">Befehle</a>
+  <a class="navlink" href="#idempotenz">Idempotenz</a>
+
+  <div class="section-label">Optimierungen</div>
+  <a class="navlink" href="#storage">Storage- &amp; I/O-Tuning</a>
+  <a class="navlink" href="#guest-agent">Guest-Agent-Fix</a>
+
+  <div class="section-label">Referenz</div>
+  <a class="navlink" href="#lessons">Erkenntnisse</a>
+  <a class="navlink" href="#roadmap">Roadmap: HP3 / PBS</a>
+</nav>
+
+<main>
+
+<h1>Terraform-Modul – VM-Provisionierung für HP1 / HP2 / HP3</h1>
+<p class="subtitle">Pfad: <code>01_terraform/</code> &middot; Provider: <a href="https://registry.terraform.io/providers/bpg/proxmox/latest" target="_blank">bpg/proxmox</a> &middot; Letzte Aktualisierung: Juli 2026</p>
+
+<section id="ueberblick">
+<h2>Überblick</h2>
+<p>
+  Dieses Modul legt die virtuellen Maschinen des Homelabs auf dem Proxmox-VE-
+  Cluster (HP1, HP2 und – nach dem Neuaufbau – HP3) vollständig per Terraform
+  an. Kein manuelles Durchklicken des Proxmox-Installers: jede VM bootet vom
+  offiziellen Ubuntu-Server-Cloud-Image und wird beim ersten Start per
+  Cloud-Init konfiguriert (Netzwerk, Hostname, SSH-Key, QEMU-Guest-Agent).
+</p>
+<div class="card-grid">
+  <div class="card">
+    <div class="label">Provider</div>
+    <div class="value"><code>bpg/proxmox</code></div>
+  </div>
+  <div class="card">
+    <div class="label">Basis-Image</div>
+    <div class="value">Ubuntu Server 24.04 (Cloud-Image)</div>
+  </div>
+  <div class="card">
+    <div class="label">Verwaltete Hosts</div>
+    <div class="value">HP1, HP2 (live), HP3 (vorbereitet)</div>
+  </div>
+  <div class="card">
+    <div class="label">Angelegte VMs</div>
+    <div class="value">10 live, 1 vorbereitet</div>
+  </div>
+</div>
+<div class="callout callout-info">
+  <strong>Warum Cloud-Init statt ISO-Installer</strong>
+  Auf HP1 liegt lokal eine Kopie des Ubuntu-Server-Installer-ISOs, die von
+  diesem Modul aber nicht verwendet wird. Ein Cloud-Image zu klonen und per
+  Cloud-Init zu konfigurieren ist von Anfang bis Ende unbeaufsichtigt und
+  skriptbar; eine ISO-basierte Autoinstall bräuchte eine Subiquity-
+  Antwortdatei und wäre schwerer idempotent zu halten. Das ISO bleibt für
+  eine manuelle Installation verfügbar, falls doch mal nötig.
+</div>
+</section>
+
+<section id="architektur">
+<h2>Architektur</h2>
+<p>
+  Jeder physische Host ist ein eigenständiger Proxmox-VE-Node mit eigenem
+  API-Endpoint, eigenem API-Token und eigenen root-SSH-Zugangsdaten.
+  Terraform bildet das mit einem <code>provider "proxmox"</code>-Block pro
+  Host ab, unterschieden über einen <code>alias</code>:
+</p>
+<div class="arch">
+<span class="c-host">provider "proxmox"          → HP1  (192.168.10.30)</span>
+<span class="c-host">provider "proxmox" (hp2)    → HP2  (192.168.10.40)</span>
+<span class="c-host">provider "proxmox" (hp3)    → HP3  (192.168.10.50, noch nicht neu aufgesetzt)</span>
+
+<span class="c-pod">resource "proxmox_virtual_environment_vm" "vm"      → 7 VMs auf HP1</span>
+<span class="c-pod">resource "proxmox_virtual_environment_vm" "vm_hp2"  → 3 VMs auf HP2</span>
+<span class="c-pod">resource "proxmox_virtual_environment_vm" "vm_hp3"  → 1 VM auf HP3 (inaktiv)</span>
+</div>
+<p>
+  Die drei Hosts sind <strong>kein</strong> gemeinsamer Proxmox-Cluster –
+  jeder hat seine eigene Management-IP und eigene Zugangsdaten, deshalb
+  werden sie als unabhängige Provider-Konfigurationen angesprochen statt als
+  gemeinsamer <code>node_name</code> auf einem Endpoint. Sollten sie später
+  zu einem echten Proxmox-Cluster zusammengeschlossen werden, ließe sich
+  dieses Modul auf einen einzigen Provider-Block mit VM-spezifischen
+  <code>node_name</code>-Werten reduzieren.
+</p>
+<div class="callout callout-warn">
+  <strong>HP3 ist vorbereitet, aber nicht aktiv</strong>
+  HP3 läuft aktuell noch als bare-metal GitLab-Server, Proxmox VE ist dort
+  nicht installiert. Provider-Block, VM-Ressource und Variablen existieren
+  bereits in <code>vms_hp3.tf</code>, sind aber über
+  <code>var.hp3_enabled</code> (Default <code>false</code>) deaktiviert,
+  damit ein normaler <code>terraform plan</code> für HP1/HP2 nie versucht,
+  HP3 zu erreichen. Siehe <a href="#roadmap">Roadmap</a>.
+</div>
+</section>
+
+<section id="funktionsweise">
+<h2>Funktionsweise</h2>
+<p>Pro Host arbeiten drei Ressourcen zusammen, um eine VM hochzuziehen:</p>
+<ol class="steps">
+  <li>
+    <strong><code>proxmox_download_file</code></strong> lädt das Ubuntu-
+    Cloud-Image einmalig auf den <code>data</code>-Storage des Hosts
+    herunter (<code>overwrite = false</code>, ein erneuter Terraform-Lauf
+    lädt es nicht nochmal).
+  </li>
+  <li>
+    <strong><code>proxmox_virtual_environment_file</code></strong> lädt ein
+    kleines Cloud-Init-<em>Vendor-Data</em>-Snippet (gerendert mit
+    <code>yamlencode()</code>) auf den <code>snippets</code>-Storage hoch.
+    Aktuell installiert und aktiviert es nur <code>qemu-guest-agent</code> –
+    warum das Vendor-Data statt User-Data ist, steht unter
+    <a href="#guest-agent">Guest-Agent-Fix</a>.
+  </li>
+  <li>
+    <strong><code>proxmox_virtual_environment_vm</code></strong> (eine
+    Instanz pro VM, über <code>for_each</code> auf einer
+    <code>locals</code>-Map) legt die VM an: klont das heruntergeladene
+    Image per <code>file_id</code> auf die Disk, hängt das Vendor-Data-
+    Snippet per <code>vendor_data_file_id</code> ein und setzt statische IP,
+    DNS, Benutzername und SSH-Key über den eingebauten
+    <code>initialization</code>-Block.
+  </li>
+</ol>
+<div class="callout callout-warn">
+  <strong>Disk-Import braucht SSH, nicht nur die API</strong>
+  Ein heruntergeladenes qcow2-Image in die Disk einer neuen VM zu klonen ist
+  über die Proxmox-REST-API nicht abbildbar – der Provider weicht dafür auf
+  SSH zum Node selbst aus. Deshalb trägt der Provider-Block pro Host neben
+  dem API-Token auch einen <code>ssh { username / password }</code>-Block.
+</div>
+</section>
+
+<section id="dateien">
+<h2>Dateien &amp; Variablen</h2>
+<table>
+  <tr><th>Datei</th><th>Zweck</th></tr>
+  <tr><td><code>versions.tf</code></td><td>Terraform-/Provider-Versionsvorgaben, ein <code>provider "proxmox"</code>-Block pro Host</td></tr>
+  <tr><td><code>variables.tf</code></td><td>Alle Eingabevariablen – Verbindungsdaten, Netzwerk-Defaults, VM-spezifische Werte</td></tr>
+  <tr><td><code>vms.tf</code></td><td>HP1: Cloud-Image-Download, Vendor-Data-Snippet, die 7 VMs</td></tr>
+  <tr><td><code>vms_hp2.tf</code></td><td>Gleiches Muster für die 3 VMs auf HP2</td></tr>
+  <tr><td><code>vms_hp3.tf</code></td><td>Gleiches Muster für die geplante PBS-VM auf HP3, über <code>hp3_enabled</code> deaktiviert</td></tr>
+  <tr><td><code>outputs.tf</code></td><td><code>vm_ips</code>/<code>vm_ids</code>-Maps, über alle drei Hosts zusammengeführt</td></tr>
+  <tr><td><code>terraform.tfvars</code></td><td><strong>Echte Zugangsdaten.</strong> Bewusst nicht gitignored – versioniert, aber ausschließlich zum internen Remote gepusht. Siehe <a href="#sicherheit">Sicherheit</a>.</td></tr>
+  <tr><td><code>terraform.tfvars.example</code></td><td>Gleiche Variablennamen mit Platzhalterwerten, unbedenklich zu veröffentlichen</td></tr>
+  <tr><td><code>.gitignore</code></td><td>Schließt <code>.terraform/</code>, State- und Plan-Dateien aus – <em>nicht</em> <code>terraform.tfvars</code></td></tr>
+</table>
+
+<h3>Wichtige Variablen</h3>
+<table>
+  <tr><th>Variable</th><th>Default</th><th>Hinweis</th></tr>
+  <tr><td><code>proxmox_node</code> / <code>hp2_proxmox_node</code> / <code>hp3_proxmox_node</code></td><td><code>HP1</code> / <code>HP2</code> / <code>HP3</code></td><td>Groß-/Kleinschreibung relevant – muss exakt dem Node-Namen in der Proxmox-UI entsprechen</td></tr>
+  <tr><td><code>vm_datastore_id</code> / <code>image_datastore_id</code></td><td><code>data</code></td><td>Storage-Pool für Disks, Cloud-Image und Cloud-Init-Snippets (unterstützt <code>images</code>+<code>iso</code>+<code>snippets</code>)</td></tr>
+  <tr><td><code>network_gateway</code> / <code>dns_servers</code></td><td><code>192.168.10.1</code></td><td>Bootstrap-DNS, bis HP1-dc01 übernimmt</td></tr>
+  <tr><td><code>vm_on_boot</code></td><td><code>true</code></td><td>VMs starten automatisch beim Reboot des Proxmox-Hosts</td></tr>
+  <tr><td><code>ssh_public_keys</code></td><td>—</td><td>Pflichtangabe, kein Default; wird dem Cloud-Init-Benutzerkonto jeder VM hinzugefügt</td></tr>
+  <tr><td><code>hp3_enabled</code></td><td><code>false</code></td><td>Hauptschalter für die HP3/PBS-Ressourcen, siehe <a href="#roadmap">Roadmap</a></td></tr>
+</table>
+</section>
+
+<section id="inventar">
+<h2>VM-Inventar</h2>
+<h3>HP1 (192.168.10.30)</h3>
+<table>
+  <tr><th>VM</th><th>Rolle</th><th>IP</th><th>RAM</th><th>Disk</th><th>Cores</th></tr>
+  <tr><td><code>HP1-dc01</code></td><td>AD / DNS / Root CA <span class="badge badge-blue">Windows Server, manuell</span></td><td>192.168.10.31</td><td>4 GB</td><td>60 GB</td><td>2</td></tr>
+  <tr><td><code>HP1-gitlab01</code></td><td>GitLab / Container Registry</td><td>192.168.10.32</td><td>8 GB</td><td>120 GB</td><td>4</td></tr>
+  <tr><td><code>HP1-seed01</code></td><td>Dev-VM (Ansible, kubectl, Tooling)</td><td>192.168.10.33</td><td>4 GB</td><td>60 GB</td><td>2</td></tr>
+  <tr><td><code>HP1-vault01</code></td><td>Secrets Management (Phase 2)</td><td>192.168.10.34</td><td>2 GB</td><td>40 GB</td><td>1</td></tr>
+  <tr><td><code>HP1-icinga01</code></td><td>Monitoring</td><td>192.168.10.35</td><td>4 GB</td><td>60 GB</td><td>2</td></tr>
+  <tr><td><code>HP1-k8s-cp01</code></td><td>RKE2 Control Plane</td><td>192.168.10.36</td><td>8 GB</td><td>80 GB</td><td>4</td></tr>
+  <tr><td><code>HP1-k8s-cp02</code></td><td>RKE2 Control Plane</td><td>192.168.10.37</td><td>8 GB</td><td>80 GB</td><td>4</td></tr>
+</table>
+<h3>HP2 (192.168.10.40)</h3>
+<table>
+  <tr><th>VM</th><th>Rolle</th><th>IP</th><th>RAM</th><th>Disk</th><th>Cores</th></tr>
+  <tr><td><code>HP2-dc02</code></td><td>AD / DNS / Global Catalog <span class="badge badge-blue">Windows Server, manuell</span></td><td>192.168.10.42</td><td>4 GB</td><td>60 GB</td><td>2</td></tr>
+  <tr><td><code>HP2-k8s-w03</code></td><td>RKE2 Worker</td><td>192.168.10.43</td><td>8 GB</td><td>100 GB</td><td>4</td></tr>
+  <tr><td><code>HP2-k8s-w04</code></td><td>RKE2 Worker</td><td>192.168.10.44</td><td>8 GB</td><td>100 GB</td><td>4</td></tr>
+</table>
+<h3>HP3 (192.168.10.50) <span class="badge badge-yellow">geplant</span></h3>
+<table>
+  <tr><th>VM</th><th>Rolle</th><th>IP</th><th>RAM</th><th>Disk</th><th>Cores</th></tr>
+  <tr><td><code>HP3-pbs01</code></td><td>Proxmox Backup Server</td><td>192.168.10.51</td><td>4 GB</td><td>2000 GB</td><td>4</td></tr>
+</table>
+<p>
+  VM-IDs folgen dem Schema <code>100 + &lt;letztes IP-Oktett&gt;</code>
+  (Proxmox verlangt <code>vm_id &gt;= 100</code>), sodass die ID zugleich ein
+  merkbarer Verweis auf die IP ist – <code>HP1-dc01</code> ist z.B. VM 131
+  bei .31.
+</p>
+<p>
+  <code>HP1-dc01</code> und <code>HP2-dc02</code> laufen mit Windows Server
+  (Active Directory braucht das), nicht mit dem Ubuntu-Cloud-Image dieses
+  Moduls. Beide wurden nach dem ersten Terraform-Boot manuell umgebaut –
+  Linux-Disk und Cloud-Init entfernt, eine frische leere Disk angehängt, eine
+  Windows-Server-ISO eingehängt – und aus dem Terraform-State entfernt,
+  damit <code>apply</code> sie nicht mehr anfasst. Siehe den Kommentar über
+  ihren (jetzt fehlenden) Einträgen in <code>vms.tf</code> /
+  <code>vms_hp2.tf</code>.
+</p>
+</section>
+
+<section id="sicherheit">
+<h2>Credentials &amp; Git-Remotes</h2>
+<p>
+  Dieses Repository hat zwei Remotes mit sehr unterschiedlichem
+  Vertrauensniveau, und die Branch-Struktur hält echte Credentials von dem
+  Remote fern, bei dem es zählt:
+</p>
+<table>
+  <tr><th>Remote</th><th>Ziel</th><th>Branch</th><th>Enthält Secrets?</th></tr>
+  <tr><td><code>origin</code></td><td>Internes GitLab (192.168.10.50)</td><td><code>main</code>, <code>internal</code></td><td><code>internal</code>: ja &middot; <code>main</code>: nein</td></tr>
+  <tr><td><code>public</code></td><td>GitHub (aptupgrademe/rebuild_2026)</td><td>nur <code>main</code></td><td>nie</td></tr>
+</table>
+<p>
+  <code>main</code> ist byte-identisch, egal zu welchem Remote er gepusht
+  wird – er enthält nie <code>terraform.tfvars</code>. Der
+  <code>internal</code>-Branch ist <code>main</code> plus genau einem
+  zusätzlichen Commit, der <code>terraform.tfvars</code> mit den echten
+  Proxmox-API-Tokens und SSH-Passwörtern hinzufügt, und wird ausschließlich
+  zu <code>origin</code> gepusht.
+</p>
+<div class="callout callout-info">
+  <strong>Warum ein eigener Branch statt <code>.gitignore</code></strong>
+  Die einfachere Option – <code>terraform.tfvars</code> gar nicht erst zu
+  committen – wurde erwogen und verworfen: die Credentials existierten dann
+  nur auf dieser einen Arbeitsstation, ohne Backup falls die mal
+  plattgemacht wird. Das Zwei-Branch-Setup hält eine versionierte Kopie der
+  Credentials auf dem internen Server, garantiert aber gleichzeitig, dass
+  GitHub sie nie zu sehen bekommt – auch nicht aus Versehen.
+</div>
+</section>
+
+<section id="hook">
+<h2>Push-Schutz-Hook</h2>
+<p>
+  Als Sicherheitsnetz zusätzlich zur Branch-Disziplin oben prüft
+  <code>.githooks/pre-push</code> (Repo-Root, aktiviert über
+  <code>git config core.hooksPath .githooks</code>) jeden Push, dessen
+  Remote-URL <code>github.com</code> enthält, und blockiert ihn, wenn
+  irgendein gepushter Commit:
+</p>
+<ul>
+  <li>eine Datei mit secret-verdächtigem Namen betrifft – <code>terraform.tfvars</code>, <code>*.tfstate</code>, <code>*.pem</code>, <code>id_rsa</code>, <code>.env</code>, etc.</li>
+  <li>eine Zeile hinzufügt, die wie ein Private-Key-Header oder eine AWS-Access-Key-ID aussieht</li>
+</ul>
+<p>
+  Pushes zu <code>origin</code> (intern) rührt dieser Hook nie an –
+  beabsichtigt, da dieser Remote echte Credentials enthalten darf.
+</p>
+</section>
+
+<section id="befehle">
+<h2>Befehle</h2>
+<pre><code># Ersteinrichtung
+cp terraform.tfvars.example terraform.tfvars   # dann echte Werte eintragen
+terraform init
+
+# Vor jedem Eingriff in echte Infrastruktur prüfen
+terraform plan
+
+# Anwenden
+terraform apply
+
+# Code (nie terraform.tfvars) zu beiden Remotes pushen
+git push origin main
+git push public main
+
+# Credentials-Branch pushen – nur intern
+git push origin internal</code></pre>
+</section>
+
+<section id="idempotenz">
+<h2>Idempotenz</h2>
+<p>
+  Ein erneuter <code>terraform plan</code> gegen bereits angelegte,
+  unveränderte Infrastruktur meldet <strong>keine Änderungen</strong> – live
+  gegen HP1/HP2 nach jeder Änderung an diesem Modul verifiziert. Zwei
+  Details sorgen dafür:
+</p>
+<ul>
+  <li>
+    <code>lifecycle { ignore_changes = [disk[0].file_id] }</code> auf jeder
+    VM-Ressource. Proxmox klont das heruntergeladene Cloud-Image beim
+    Anlegen in einen eigenen internen Disk-Pfad, sodass
+    <code>file_id</code> danach anders zurückgelesen wird als angefordert –
+    ohne diese Zeile würde jeder Plan eine falsche Disk-Änderung anzeigen.
+  </li>
+  <li>
+    <code>overwrite = false</code> auf der <code>proxmox_download_file</code>-
+    Ressource, sodass das Cloud-Image nur einmal geladen wird, nicht bei
+    jedem Apply.
+  </li>
+</ul>
+</section>
+
+<section id="storage">
+<h2>Storage- &amp; I/O-Tuning</h2>
+<p>
+  Jede VM-Disk nutzt diese Kombination, die bei ihrer Einführung als
+  In-Place-Update (keine VM-Neuerstellung) auf die 7 bereits laufenden
+  HP1-VMs angewendet wurde:
+</p>
+<table>
+  <tr><th>Einstellung</th><th>Wert</th><th>Warum</th></tr>
+  <tr><td><code>scsi_hardware</code></td><td><code>virtio-scsi-single</code></td><td>Gibt jeder Disk einen eigenen SCSI-Bus, Voraussetzung für Iothreads und Multiqueue – der Proxmox-Default (<code>virtio-scsi-pci</code>) teilt sich einen Bus über alle Disks</td></tr>
+  <tr><td><code>disk.iothread</code></td><td><code>true</code></td><td>Eigener I/O-Thread pro Disk statt Konkurrenz um QEMUs einen globalen I/O-Thread</td></tr>
+  <tr><td><code>disk.queues</code> / <code>network_device.queues</code></td><td><code>cores</code> (bzw. <code>0</code> bei 1 Core)</td><td>Multiqueue-Disk-/NIC-I/O passend zur vCPU-Zahl – parallele Queues statt einer gemeinsamen. Proxmox lehnt <code>queues = 1</code> ab; es muss <code>0</code> oder <code>&gt;= 2</code> sein</td></tr>
+  <tr><td><code>disk.discard</code></td><td><code>on</code></td><td>Reicht TRIM an den darunterliegenden <code>data</code>-Storage durch, sodass gelöschte Gast-Dateien tatsächlich Platz freigeben</td></tr>
+  <tr><td><code>disk.ssd</code></td><td><code>true</code></td><td>Der darunterliegende Storage ist SSD; das teilt dies dem Gast-OS mit, damit TRIM/Scheduling entsprechend eingestellt werden</td></tr>
+  <tr><td><code>disk.aio</code></td><td><code>io_uring</code> (Default, unverändert)</td><td>Bereits das schnellste asynchrone I/O-Backend auf einem aktuellen Proxmox-Host – keine Änderung nötig</td></tr>
+</table>
+</section>
+
+<section id="guest-agent">
+<h2>Guest-Agent-Fix</h2>
+<p>
+  Das Ubuntu-Cloud-Image aktiviert <code>qemu-guest-agent</code> nicht
+  standardmäßig – Proxmox zeigte alle 7 frischen VMs als „Guest Agent läuft
+  nicht" an, obwohl die VM-Konfiguration <code>agent.enabled = true</code>
+  gesetzt hatte (dieses Flag sagt Proxmox nur, den Agent zu <em>versuchen</em>
+  zu kontaktieren, installiert aber keinen).
+</p>
+<div class="callout callout-danger">
+  <strong>Warum Vendor-Data statt User-Data</strong>
+  Der erste Fix-Versuch setzte <code>initialization.user_data_file_id</code>
+  auf eine eigene Cloud-Init-Datei mit sowohl der Paketinstallation als auch
+  dem Benutzer-/SSH-Key-Setup (die den <code>user_account</code>-Block
+  ersetzte). <code>terraform plan</code> zeigte
+  <code>7 to destroy</code> – irgendeine eigene Cloud-Init-Datei-ID
+  (<code>user_data_file_id</code>, <code>vendor_data_file_id</code>, ...)
+  zum ersten Mal zu setzen erzwingt bei diesem Provider immer eine
+  VM-Neuerstellung, es gibt keinen In-Place-Weg von automatisch generiertem
+  zu eigenem Cloud-Init.
+  Der Wechsel zu <code>vendor_data_file_id</code> – das Cloud-Init mit dem
+  automatisch generierten User-Data zusammenführt statt es zu ersetzen –
+  ließ den bestehenden <code>user_account</code>-Block unangetastet und
+  machte aus derselben Änderung ein reines In-Place-Update (mit einem
+  zweiten <code>terraform plan</code> vor dem Apply bestätigt).
+</div>
+<p>Das Vendor-Data-Snippet, gerendert über <code>yamlencode()</code>:</p>
+<pre><code>#cloud-config
+package_update: true
+packages:
+  - qemu-guest-agent
+runcmd:
+  - systemctl enable --now qemu-guest-agent</code></pre>
+</section>
+
+<section id="lessons">
+<h2>Erkenntnisse</h2>
+<div class="callout callout-warn">
+  <strong>API-Tokens starten mit null Berechtigungen</strong>
+  Ein frisch angelegter Proxmox-Token (z.B. <code>root@pam!default</code>)
+  hat standardmäßig „Privilege Separation" aktiviert – die Authentifizierung
+  klappt, aber <code>GET /access/permissions</code> kommt komplett leer
+  zurück, und jede Aktion scheitert mit einem 403, dessen Meldung
+  („Permission check failed") leicht mit einem Netzwerk-/CDN-Problem
+  verwechselt wird. Fix: entweder Privilege Separation am Token deaktivieren
+  oder ihm explizit eine ACL geben.
+</div>
+<div class="callout callout-info">
+  <strong>Transiente API-Fehler bei Massenerstellung</strong>
+  Ein paralleler <code>apply</code> für 7 VMs traf einmal mitten im Lauf auf
+  <code>HTTP 596 – Broken pipe</code>, nachdem bereits mehrere VMs zerstört
+  worden waren (im Rahmen eines Replace). Ein einfaches erneutes
+  <code>apply</code> setzte genau dort fort, wo der State aufgehört hatte –
+  Terraforms Plan-/State-Modell macht diese Art von Retry von Haus aus
+  sicher.
+</div>
+<div class="callout callout-info">
+  <strong>Proxmox-Node-Namen sind case-sensitive</strong>
+  Der Node heißt <code>HP1</code>, nicht <code>hp1</code> – die falsche
+  Schreibweise ließ nicht sofort jeden API-Call fehlschlagen, was das
+  eigentliche Berechtigungsproblem (oben) anfangs schwerer zu isolieren
+  machte.
+</div>
+</section>
+
+<section id="roadmap">
+<h2>Roadmap: HP3 / Proxmox Backup Server</h2>
+<p>
+  HP3 läuft aktuell noch als bare-metal GitLab-Server. Der Plan:
+</p>
+<ol class="steps">
+  <li>GitLab (Software + Repository-Daten) auf <code>HP1-gitlab01</code> migrieren, die dafür bereits angelegte VM.</li>
+  <li>Die migrierte GitLab-Instanz verifizieren, inklusive des <code>internal</code>-Branches genau dieses Repositories.</li>
+  <li>HP3 wischen und Proxmox VE installieren, als dritten unabhängigen Node (192.168.10.50) beitreten lassen.</li>
+  <li>Einen Proxmox-API-Token auf HP3 anlegen (derselbe Privilege-Separation-Stolperstein gilt) und <code>hp3_proxmox_*</code> in <code>terraform.tfvars</code> eintragen.</li>
+  <li><code>hp3_enabled = true</code> setzen und <code>terraform apply</code> laufen lassen, um <code>HP3-pbs01</code> hochzuziehen.</li>
+</ol>
+<div class="callout callout-info">
+  <strong>Warum PBS auf HP3 statt je einer Instanz pro Host</strong>
+  Das 3×2-TB-RAID5 auf HP3 gibt Proxmox Backup Server einen eigenen,
+  plattenausfall-toleranten Datastore, und konkurriert nicht mit den
+  Produktions-VMs auf HP1/HP2 um RAM/CPU/Storage. Ein Cross-Backup-Setup
+  (PBS auf HP1 sichert HP2 und umgekehrt) wurde erwogen – es übersteht einen
+  Einzelhost-Ausfall ohne zusätzliche Hardware, lässt die Backup-
+  Dedup/GC-Last aber auf denselben Maschinen laufen, die schon GitLab, RKE2
+  und die Domain-Controller tragen.
+</div>
+</section>
+
+</main>
+</body>
+</html>

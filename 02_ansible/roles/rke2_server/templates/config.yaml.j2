@@ -1,0 +1,30 @@
+# Managed by Ansible (rke2_server role) – do not edit by hand.
+
+node-ip: "{{ ansible_host }}"
+node-name: "{{ inventory_hostname | lower }}"
+write-kubeconfig-mode: "0644"
+cluster-cidr: "{{ rke2_cluster_cidr }}"
+service-cidr: "{{ rke2_service_cidr }}"
+
+# Valid certificate SANs for every control-plane node's IP, so any of them
+# can be reached directly (e.g. via kubeconfig) without a TLS error.
+tls-san:
+{% for cp_host in groups['k8s_cp'] %}
+  - "{{ hostvars[cp_host]['ansible_host'] }}"
+{% endfor %}
+
+# Ingress/monitoring/GitOps are separate, later roadmap phases (FluxCD is
+# phase 5) – disable RKE2's bundled default ingress controller so this phase
+# stays a bare cluster bootstrap, same rationale as www_k3s's k3s config
+# disabling the built-in Traefik/ServiceLB. Both possible default names are
+# listed since RKE2 v1.36 switched its default ingress from nginx to Traefik.
+disable:
+  - rke2-ingress-nginx
+  - rke2-traefik
+{% if inventory_hostname != groups['k8s_cp'][0] %}
+
+# Join HP1-k8s-cp01 (the bootstrap server) as an additional HA control-plane
+# node. Token fetched live from it earlier in this play – never hand-managed.
+server: "https://{{ hostvars[groups['k8s_cp'][0]]['ansible_host'] }}:9345"
+token: "{{ rke2_node_token.stdout }}"
+{% endif %}

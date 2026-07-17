@@ -1,0 +1,27 @@
+# =============================================================================
+# Playbook: seed01.yml
+# Installs the IaC/dev tooling for this homelab (git, Terraform, Ansible,
+# kubectl, Helm) on HP1-seed01, and wires kubectl/Helm up to the RKE2
+# cluster's kubeconfig so they work immediately, not just as bare binaries.
+#
+# QUICK START
+# -----------------------------------------------------------------------------
+#   ansible-playbook playbooks/seed01.yml -i inventory/hosts.yml
+#
+# Re-running is safe: every install step is idempotent (checked-version /
+# apt-present style, same pattern as the RKE2 roles in k8s-cluster.yml).
+#
+# Requires the RKE2 cluster (k8s-cluster.yml) to already be bootstrapped –
+# the kubeconfig step reads /etc/rancher/rke2/rke2.yaml live from
+# HP1-k8s-cp01.
+# =============================================================================
+
+- name: Install dev/IaC tooling on the seed VM
+  hosts: seed
+  become: true
+  gather_facts: true
+  gather_subset:
+    - min
+
+  roles:
+    - { role: seed_tools, tags: [seed_tools] }

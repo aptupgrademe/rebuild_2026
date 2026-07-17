@@ -1,0 +1,13 @@
+---
+# =============================================================================
+# git – installed straight from the Ubuntu repos, no version pin needed
+# (unlike Terraform/kubectl/Helm below, git has no cluster-compatibility
+# constraint to keep in lockstep with).
+# =============================================================================
+
+- name: git | Install git
+  ansible.builtin.apt:
+    name: git
+    state: present
+    update_cache: true
+    cache_valid_time: 3600

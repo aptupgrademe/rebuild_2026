@@ -1,0 +1,88 @@
+---
+# =============================================================================
+# RKE2 agent (worker) installation
+# =============================================================================
+# Joins the control plane via the k8s_cp[0] node's node-token, fetched live
+# in this play (never hand-managed/vaulted – RKE2 generates it fresh on
+# first install). Requires the k8s_cp play to have run first so cp01 is
+# already bootstrapped (rke2.yml's play ordering guarantees this).
+# =============================================================================
+
+- name: RKE2 Agent | Fetch node-token from the bootstrap node (cp01)
+  ansible.builtin.command: cat /var/lib/rancher/rke2/server/node-token
+  register: rke2_node_token
+  delegate_to: "{{ groups['k8s_cp'][0] }}"
+  changed_when: false
+
+
+# -----------------------------------------------------------------------------
+# Config file – written before install so flags apply even on re-runs
+# -----------------------------------------------------------------------------
+- name: RKE2 Agent | Ensure /etc/rancher/rke2 directory exists
+  ansible.builtin.file:
+    path: /etc/rancher/rke2
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: RKE2 Agent | Deploy /etc/rancher/rke2/config.yaml
+  ansible.builtin.template:
+    src: config.yaml.j2
+    dest: /etc/rancher/rke2/config.yaml
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Restart rke2-agent
+
+
+# -----------------------------------------------------------------------------
+# Install / upgrade RKE2
+# -----------------------------------------------------------------------------
+- name: RKE2 Agent | Check if the rke2 binary already exists
+  ansible.builtin.stat:
+    path: /usr/local/bin/rke2
+  register: rke2_binary
+
+- name: RKE2 Agent | Check installed RKE2 version
+  ansible.builtin.command: rke2 --version
+  register: rke2_installed_version
+  changed_when: false
+  failed_when: false
+
+- name: RKE2 Agent | Run official RKE2 install script (agent, {{ rke2_version }})
+  ansible.builtin.shell: curl -sfL https://get.rke2.io | sh -
+  environment:
+    INSTALL_RKE2_VERSION: "{{ rke2_version }}"
+    INSTALL_RKE2_TYPE: agent
+  when: >
+    not rke2_binary.stat.exists or
+    (rke2_version not in rke2_installed_version.stdout)
+  notify: Restart rke2-agent
+  timeout: 300
+
+- name: RKE2 Agent | Apply pending handlers (restart on config/binary change)
+  ansible.builtin.meta: flush_handlers
+
+
+# -----------------------------------------------------------------------------
+# Service
+# -----------------------------------------------------------------------------
+- name: RKE2 Agent | Ensure rke2-agent service is enabled and started
+  ansible.builtin.systemd:
+    name: rke2-agent
+    state: started
+    enabled: true
+    daemon_reload: true
+
+# Agents have no local kubeconfig/API server – verify readiness from cp01.
+- name: RKE2 Agent | Wait for this node to register and become Ready
+  ansible.builtin.command: >
+    /var/lib/rancher/rke2/bin/kubectl --kubeconfig /etc/rancher/rke2/rke2.yaml
+    get node {{ inventory_hostname | lower }} --no-headers
+  register: rke2_agent_node
+  delegate_to: "{{ groups['k8s_cp'][0] }}"
+  until: rke2_agent_node.rc == 0 and 'Ready' in rke2_agent_node.stdout
+  retries: 30
+  delay: 10
+  changed_when: false

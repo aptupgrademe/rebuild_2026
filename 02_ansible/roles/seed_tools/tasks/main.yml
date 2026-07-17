@@ -1,0 +1,14 @@
+---
+# =============================================================================
+# Role: seed_tools
+# Purpose: Install the IaC/dev tooling used to operate this homelab from
+#          HP1-seed01 – git, Terraform, Ansible, kubectl, Helm.
+# Target:  Ubuntu 24.04
+# =============================================================================
+
+- ansible.builtin.import_tasks: git.yml
+- ansible.builtin.import_tasks: terraform.yml
+- ansible.builtin.import_tasks: ansible.yml
+- ansible.builtin.import_tasks: kubectl.yml
+- ansible.builtin.import_tasks: helm.yml
+- ansible.builtin.import_tasks: kubeconfig.yml

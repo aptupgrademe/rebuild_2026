@@ -1,0 +1,60 @@
+# =============================================================================
+# Playbook: playbooks/k8s-cluster.yml
+# Bootstraps a 2-server / 2-agent HA RKE2 Kubernetes cluster on fresh
+# Ubuntu 24.04 VMs (provisioned by ../../01_terraform/).
+#
+# QUICK START – first-time setup
+# -----------------------------------------------------------------------------
+# 1. cp inventory/hosts.yml.example inventory/hosts.yml
+#    Fill in ansible_host for each node (already done for this homelab –
+#    real IPs are not secret on the internal 192.168.10.0/24 network).
+#
+# 2. Confirm SSH + passwordless sudo work as the `ubuntu` user:
+#      ssh ubuntu@<ip> "sudo -n true && echo OK"
+#
+# 3. Run the playbook (from the 02_ansible/ directory):
+#      ansible-playbook playbooks/k8s-cluster.yml -i inventory/hosts.yml
+#
+# Re-running is safe: RKE2 install/config steps are idempotent (version
+# checked before download, config.yaml re-templated, service restarted only
+# on change).
+#
+# HOW THE HA BOOTSTRAP WORKS
+# -----------------------------------------------------------------------------
+# The k8s_cp play uses serial: 1 so hosts run one at a time, in inventory
+# order. The first host (groups['k8s_cp'][0], i.e. HP1-k8s-cp01) installs
+# standalone (no `server:` line in its config.yaml). Every other k8s_cp host,
+# and both k8s_workers hosts, fetch that node's live node-token via a
+# delegated `cat /var/lib/rancher/rke2/server/node-token` and use it plus
+# `https://<cp01_ip>:9345` to join. The token is never hardcoded or vaulted –
+# RKE2 generates it fresh on first install, and it's re-read every run.
+#
+# VERIFY
+# -----------------------------------------------------------------------------
+#   ssh ubuntu@<cp01_ip> \
+#     sudo /var/lib/rancher/rke2/bin/kubectl --kubeconfig /etc/rancher/rke2/rke2.yaml \
+#     get nodes -o wide
+# =============================================================================
+
+- name: Bootstrap / join RKE2 control-plane (server) nodes
+  hosts: k8s_cp
+  become: true
+  gather_facts: true
+  gather_subset:
+    - min
+  # One host at a time: cp01 must fully bootstrap (and produce a node-token)
+  # before cp02 can join it as a second HA server.
+  serial: 1
+
+  roles:
+    - { role: rke2_server, tags: [rke2_server] }  # Install/join RKE2 server; kubeconfig + kubectl on this node
+
+- name: Join RKE2 worker (agent) nodes
+  hosts: k8s_workers
+  become: true
+  gather_facts: true
+  gather_subset:
+    - min
+
+  roles:
+    - { role: rke2_agent, tags: [rke2_agent] }  # Install RKE2 agent, join via cp01's token + URL

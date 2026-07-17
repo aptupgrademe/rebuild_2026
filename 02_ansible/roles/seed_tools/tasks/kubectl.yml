@@ -1,0 +1,41 @@
+---
+# =============================================================================
+# kubectl – installed from the official Kubernetes apt repo, pinned to
+# kubectl_minor_version so it matches the RKE2 cluster's minor version
+# (rke2_version in 02_ansible/inventory/group_vars/all.yml). kubectl only
+# needs to match the cluster's minor version, not an exact patch build.
+# =============================================================================
+
+- name: kubectl | Install prerequisite packages for the apt repo
+  ansible.builtin.apt:
+    name:
+      - apt-transport-https
+      - ca-certificates
+      - gnupg
+    state: present
+
+- name: kubectl | Add Kubernetes GPG key ({{ kubectl_minor_version }})
+  ansible.builtin.get_url:
+    url: "https://pkgs.k8s.io/core:/stable:/{{ kubectl_minor_version }}/deb/Release.key"
+    dest: "/etc/apt/keyrings/kubernetes-{{ kubectl_minor_version }}-apt-keyring.asc"
+    mode: "0644"
+
+- name: kubectl | Add Kubernetes apt repository ({{ kubectl_minor_version }})
+  ansible.builtin.apt_repository:
+    repo: "deb [signed-by=/etc/apt/keyrings/kubernetes-{{ kubectl_minor_version }}-apt-keyring.asc] https://pkgs.k8s.io/core:/stable:/{{ kubectl_minor_version }}/deb/ /"
+    filename: "kubernetes-{{ kubectl_minor_version | replace('.', '-') }}"
+    state: present
+
+- name: kubectl | Install
+  ansible.builtin.apt:
+    name: kubectl
+    state: present
+    update_cache: true
+
+- name: kubectl | Ensure ~/.kube directory exists (for the ubuntu user)
+  ansible.builtin.file:
+    path: /home/ubuntu/.kube
+    state: directory
+    owner: ubuntu
+    group: ubuntu
+    mode: "0700"

@@ -1,0 +1,15 @@
+---
+# =============================================================================
+# Host variables – HP1-k8s-cp01
+#
+# This is the RKE2 bootstrap control-plane node: the first host in the
+# k8s_cp group (see inventory/hosts.yml). rke2.yml installs it standalone
+# (no `server:` line in config.yaml), then reads its node-token so the other
+# control-plane node and both workers can join it.
+#
+# ansible_host lives in inventory/hosts.yml (not secret – internal
+# 192.168.10.0/24). No further per-node overrides are needed for this
+# cluster; this file exists for parity with the host_vars/ convention used
+# across this homelab's Ansible projects (see ../../www_k3s), ready for
+# future per-node overrides if ever needed.
+# =============================================================================

@@ -1,0 +1,14 @@
+all:
+  children:
+    k8s_cp:                            # RKE2 control-plane ("server") nodes.
+      hosts:                           # First host in this group bootstraps the
+        HP1-k8s-cp01:                  # cluster; the rest join it as HA servers.
+          ansible_host: CHANGE_ME      # e.g. 192.168.10.36
+        HP1-k8s-cp02:
+          ansible_host: CHANGE_ME      # e.g. 192.168.10.37
+    k8s_workers:                       # RKE2 worker ("agent") nodes.
+      hosts:
+        HP2-k8s-w03:
+          ansible_host: CHANGE_ME      # e.g. 192.168.10.43
+        HP2-k8s-w04:
+          ansible_host: CHANGE_ME      # e.g. 192.168.10.44

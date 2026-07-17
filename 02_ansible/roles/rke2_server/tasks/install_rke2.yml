@@ -1,0 +1,133 @@
+---
+# =============================================================================
+# RKE2 server (control-plane) installation
+# =============================================================================
+# Handles both cases:
+#   - HP1-k8s-cp01 (first host in k8s_cp): bootstraps a standalone cluster.
+#   - Any other k8s_cp host: joins cp01 as an additional HA server, using a
+#     node-token fetched live from cp01 (never hand-managed/vaulted – RKE2
+#     generates it fresh on first install).
+# Requires serial: 1 on the play so cp01 finishes (and has a node-token)
+# before the next control-plane host starts.
+# =============================================================================
+
+- name: RKE2 Server | Fetch node-token from the bootstrap node (cp01)
+  ansible.builtin.command: cat /var/lib/rancher/rke2/server/node-token
+  register: rke2_node_token
+  delegate_to: "{{ groups['k8s_cp'][0] }}"
+  when: inventory_hostname != groups['k8s_cp'][0]
+  changed_when: false
+
+
+# -----------------------------------------------------------------------------
+# Config file – written before install so flags apply even on re-runs
+# -----------------------------------------------------------------------------
+- name: RKE2 Server | Ensure /etc/rancher/rke2 directory exists
+  ansible.builtin.file:
+    path: /etc/rancher/rke2
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: RKE2 Server | Deploy /etc/rancher/rke2/config.yaml
+  ansible.builtin.template:
+    src: config.yaml.j2
+    dest: /etc/rancher/rke2/config.yaml
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Restart rke2-server
+
+
+# -----------------------------------------------------------------------------
+# Install / upgrade RKE2
+# -----------------------------------------------------------------------------
+- name: RKE2 Server | Check if the rke2 binary already exists
+  ansible.builtin.stat:
+    path: /usr/local/bin/rke2
+  register: rke2_binary
+
+# Empty string (not installed) never equals rke2_version, so this correctly
+# triggers an install on first run too.
+- name: RKE2 Server | Check installed RKE2 version
+  ansible.builtin.command: rke2 --version
+  register: rke2_installed_version
+  changed_when: false
+  failed_when: false
+
+# Pinned to rke2_version (group_vars/all.yml) rather than "latest" – re-runs
+# with a different pinned version upgrade in place (installer overwrites the
+# binaries, service restart below picks it up). Same idempotency idiom as
+# www_k3s's install_k3s.yml.
+- name: RKE2 Server | Run official RKE2 install script (server, {{ rke2_version }})
+  ansible.builtin.shell: curl -sfL https://get.rke2.io | sh -
+  environment:
+    INSTALL_RKE2_VERSION: "{{ rke2_version }}"
+    INSTALL_RKE2_TYPE: server
+  when: >
+    not rke2_binary.stat.exists or
+    (rke2_version not in rke2_installed_version.stdout)
+  notify: Restart rke2-server
+  timeout: 300
+
+# Handlers otherwise only run at the very end of the whole play – far too
+# late for a version upgrade or config change. Flush immediately so the
+# restart happens here, before "wait for API server" below.
+- name: RKE2 Server | Apply pending handlers (restart on config/binary change)
+  ansible.builtin.meta: flush_handlers
+
+
+# -----------------------------------------------------------------------------
+# Service
+# -----------------------------------------------------------------------------
+- name: RKE2 Server | Ensure rke2-server service is enabled and started
+  ansible.builtin.systemd:
+    name: rke2-server
+    state: started
+    enabled: true
+    daemon_reload: true
+
+- name: RKE2 Server | Wait for the API server to become available
+  ansible.builtin.command: /var/lib/rancher/rke2/bin/kubectl --kubeconfig /etc/rancher/rke2/rke2.yaml get nodes
+  register: rke2_nodes
+  until: rke2_nodes.rc == 0
+  retries: 30
+  delay: 10
+  changed_when: false
+
+
+# -----------------------------------------------------------------------------
+# kubectl convenience symlink + kubeconfig for the ubuntu user
+# -----------------------------------------------------------------------------
+- name: RKE2 Server | Symlink kubectl into /usr/local/bin
+  ansible.builtin.file:
+    src: /var/lib/rancher/rke2/bin/kubectl
+    dest: /usr/local/bin/kubectl
+    state: link
+    force: true
+
+- name: RKE2 Server | Ensure ~ubuntu/.kube directory exists
+  ansible.builtin.file:
+    path: /home/ubuntu/.kube
+    state: directory
+    owner: ubuntu
+    group: ubuntu
+    mode: "0700"
+
+- name: RKE2 Server | Copy kubeconfig to ~ubuntu/.kube/config
+  ansible.builtin.copy:
+    src: /etc/rancher/rke2/rke2.yaml
+    dest: /home/ubuntu/.kube/config
+    remote_src: true
+    owner: ubuntu
+    group: ubuntu
+    mode: "0600"
+
+# RKE2's default kubeconfig points at https://127.0.0.1:6443 – fine locally,
+# useless when copied elsewhere or read over SSH from the control node.
+- name: RKE2 Server | Point kubeconfig at this node's real IP (not 127.0.0.1)
+  ansible.builtin.replace:
+    path: /home/ubuntu/.kube/config
+    regexp: 'https://127\.0\.0\.1:6443'
+    replace: "https://{{ ansible_host }}:6443"

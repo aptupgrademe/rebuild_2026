@@ -1,0 +1,46 @@
+---
+# =============================================================================
+# Terraform – installed from HashiCorp's official apt repo, pinned to
+# terraform_version so this VM always matches the version 01_terraform/ was
+# last applied with (avoids state-file version-skew surprises).
+# =============================================================================
+
+- name: Terraform | Install prerequisite packages for the apt repo
+  ansible.builtin.apt:
+    name:
+      - gnupg
+      - software-properties-common
+    state: present
+
+- name: Terraform | Add HashiCorp GPG key
+  ansible.builtin.get_url:
+    url: https://apt.releases.hashicorp.com/gpg
+    dest: /usr/share/keyrings/hashicorp-archive-keyring.asc
+    mode: "0644"
+
+- name: Terraform | Add HashiCorp apt repository
+  ansible.builtin.apt_repository:
+    repo: "deb [signed-by=/usr/share/keyrings/hashicorp-archive-keyring.asc] https://apt.releases.hashicorp.com {{ ansible_distribution_release }} main"
+    filename: hashicorp
+    state: present
+
+- name: Terraform | Refresh apt cache (repo just added)
+  ansible.builtin.apt:
+    update_cache: true
+
+# apt's version pinning needs the exact package-version string (including the
+# "-1" HashiCorp build suffix), not a bare "1.15.8" – look it up instead of
+# hardcoding a suffix that could change.
+- name: Terraform | Look up exact package version for {{ terraform_version }}
+  ansible.builtin.shell: |
+    set -o pipefail
+    apt-cache madison terraform | awk '{print $3}' | grep -F '{{ terraform_version }}-' | head -1
+  args:
+    executable: /bin/bash
+  register: terraform_apt_version
+  changed_when: false
+
+- name: Terraform | Install pinned version ({{ terraform_version }})
+  ansible.builtin.apt:
+    name: "terraform={{ terraform_apt_version.stdout | trim }}"
+    state: present

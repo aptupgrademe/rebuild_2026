@@ -33,6 +33,80 @@ variable "proxmox_ssh_password" {
   sensitive   = true
 }
 
+variable "hp2_proxmox_api_url" {
+  description = "Proxmox API endpoint for the HP2 host, e.g. https://192.168.10.40:8006/api2/json"
+  type        = string
+}
+
+variable "hp2_proxmox_api_token_id" {
+  description = "Proxmox API token ID for HP2, format user@realm!tokenname"
+  type        = string
+  sensitive   = true
+}
+
+variable "hp2_proxmox_api_token_secret" {
+  description = "Proxmox API token secret for HP2"
+  type        = string
+  sensitive   = true
+}
+
+variable "hp2_proxmox_node" {
+  description = "Name of the HP2 Proxmox node (Datacenter -> node name in the UI)"
+  type        = string
+  default     = "HP2"
+}
+
+variable "hp2_proxmox_ssh_password" {
+  description = "SSH password for the HP2 Proxmox node (username: proxmox_ssh_username)"
+  type        = string
+  sensitive   = true
+}
+
+variable "hp3_enabled" {
+  description = "Whether the HP3 VMs (currently just Proxmox Backup Server) are active. HP3 doesn't have Proxmox VE installed yet (still running the old bare-metal GitLab) -- keep this false until it's been rebuilt and hp3_proxmox_* is filled in with real values, otherwise plan/apply for HP1/HP2 would also try to reach the not-yet-existing HP3 API."
+  type        = bool
+  default     = false
+}
+
+variable "hp3_proxmox_api_url" {
+  description = "Proxmox API endpoint for the HP3 host, e.g. https://192.168.10.50:8006/api2/json. Placeholder default only satisfies provider schema validation (non-empty) while hp3_enabled = false -- never actually used until then."
+  type        = string
+  default     = "https://192.168.10.50:8006/api2/json"
+}
+
+variable "hp3_proxmox_api_token_id" {
+  description = "Proxmox API token ID for HP3, format user@realm!tokenname. Placeholder default, see hp3_proxmox_api_url."
+  type        = string
+  default     = "root@pam!placeholder"
+  sensitive   = true
+}
+
+variable "hp3_proxmox_api_token_secret" {
+  description = "Proxmox API token secret for HP3. Placeholder default, see hp3_proxmox_api_url."
+  type        = string
+  default     = "placeholder"
+  sensitive   = true
+}
+
+variable "hp3_proxmox_node" {
+  description = "Name of the HP3 Proxmox node (Datacenter -> node name in the UI)"
+  type        = string
+  default     = "HP3"
+}
+
+variable "hp3_proxmox_ssh_password" {
+  description = "SSH password for the HP3 Proxmox node (username: proxmox_ssh_username). Placeholder default, see hp3_proxmox_api_url."
+  type        = string
+  default     = "placeholder"
+  sensitive   = true
+}
+
+variable "hp3_datastore_id" {
+  description = "Storage ID on HP3 used for VM disks, the cloud image, and cloud-init snippets (must be set up on the RAID5 pool when Proxmox VE is installed)"
+  type        = string
+  default     = "data"
+}
+
 variable "proxmox_node" {
   description = "Name of the Proxmox node (Datacenter -> node name in the UI)"
   type        = string

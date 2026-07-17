@@ -1,15 +1,13 @@
 locals {
   # vmid = 100 + last IP octet (Proxmox requires vm_id >= 100), so the VM ID
   # and address stay easy to correlate
+  # HP1-dc01 (vmid 131, 192.168.10.31) is deliberately NOT managed here anymore:
+  # AD / DNS / Root CA runs on Windows Server, not the Ubuntu cloud image this
+  # module provisions. The VM was converted manually (Linux disk + cloud-init
+  # removed, Windows Server ISO attached) and removed from Terraform state
+  # (`terraform state rm 'proxmox_virtual_environment_vm.vm["HP1-dc01"]'`) so
+  # `apply` doesn't fight the manual install or recreate the deleted disk.
   vms = {
-    "HP1-dc01" = {
-      vmid        = 131
-      description = "AD / DNS / Root CA"
-      ip          = "192.168.10.31"
-      memory_mb   = 4096
-      disk_gb     = 60
-      cores       = 2
-    }
     "HP1-gitlab01" = {
       vmid        = 132
       description = "GitLab / Container Registry"
@@ -70,16 +68,37 @@ resource "proxmox_download_file" "ubuntu_cloud_image" {
   overwrite    = false
 }
 
+resource "proxmox_virtual_environment_file" "guest_agent_vendor_data" {
+  content_type = "snippets"
+  datastore_id = var.image_datastore_id
+  node_name    = var.proxmox_node
+
+  # Vendor-data is merged with the auto-generated user-data by cloud-init,
+  # so this only adds the QEMU guest agent install/enable step without
+  # touching user/SSH-key setup (which stays in the `user_account` block
+  # below and would force VM replacement if handled via user_data_file_id
+  # instead).
+  source_raw {
+    file_name = "vendor-data.yaml"
+    data = "#cloud-config\n${yamlencode({
+      package_update = true
+      packages       = ["qemu-guest-agent"]
+      runcmd         = ["systemctl enable --now qemu-guest-agent"]
+    })}"
+  }
+}
+
 resource "proxmox_virtual_environment_vm" "vm" {
   for_each = local.vms
 
-  name        = each.key
-  description = each.value.description
-  tags        = ["terraform", "rebuild-2026"]
-  node_name   = var.proxmox_node
-  vm_id       = each.value.vmid
-  started     = var.vm_started
-  on_boot     = var.vm_on_boot
+  name          = each.key
+  description   = each.value.description
+  tags          = ["terraform", "rebuild-2026"]
+  node_name     = var.proxmox_node
+  vm_id         = each.value.vmid
+  started       = var.vm_started
+  on_boot       = var.vm_on_boot
+  scsi_hardware = "virtio-scsi-single"
 
   agent {
     enabled = var.qemu_agent_enabled
@@ -99,11 +118,16 @@ resource "proxmox_virtual_environment_vm" "vm" {
     file_id      = proxmox_download_file.ubuntu_cloud_image.id
     interface    = "scsi0"
     size         = each.value.disk_gb
+    iothread     = true
+    discard      = "on"
+    ssd          = true
+    queues       = each.value.cores > 1 ? each.value.cores : 0
   }
 
   network_device {
     bridge  = var.network_bridge
     vlan_id = var.vlan_tag
+    queues  = each.value.cores > 1 ? each.value.cores : 0
   }
 
   operating_system {
@@ -111,7 +135,8 @@ resource "proxmox_virtual_environment_vm" "vm" {
   }
 
   initialization {
-    datastore_id = var.vm_datastore_id
+    datastore_id        = var.vm_datastore_id
+    vendor_data_file_id = proxmox_virtual_environment_file.guest_agent_vendor_data.id
 
     ip_config {
       ipv4 {

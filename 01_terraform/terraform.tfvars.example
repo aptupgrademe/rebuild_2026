@@ -6,7 +6,23 @@ proxmox_api_url          = "https://192.168.10.50:8006/api2/json" # CHANGE ME: a
 proxmox_api_token_id     = "terraform@pve!rebuild-2026"           # CHANGE ME
 proxmox_api_token_secret = "REPLACE_ME"                           # CHANGE ME, secret
 
-proxmox_node = "hp1" # CHANGE ME: exact node name from the Proxmox UI (Datacenter -> node)
+proxmox_node = "HP1" # CHANGE ME: exact node name from the Proxmox UI (Datacenter -> node)
+
+proxmox_ssh_username = "root"
+proxmox_ssh_password = "REPLACE_ME" # CHANGE ME: root SSH password for HP1
+
+hp2_proxmox_api_url          = "https://192.168.10.40:8006/api2/json" # CHANGE ME
+hp2_proxmox_api_token_id     = "root@pam!default"                     # CHANGE ME
+hp2_proxmox_api_token_secret = "REPLACE_ME"                           # CHANGE ME
+hp2_proxmox_ssh_password     = "REPLACE_ME"                           # CHANGE ME
+
+# HP3 is inert until it's been rebuilt with Proxmox VE (currently still runs
+# the old bare-metal GitLab) -- flip hp3_enabled once ready and fill these in.
+hp3_enabled                  = false
+hp3_proxmox_api_url          = "https://192.168.10.50:8006/api2/json"
+hp3_proxmox_api_token_id     = "root@pam!default"
+hp3_proxmox_api_token_secret = "REPLACE_ME"
+hp3_proxmox_ssh_password     = "REPLACE_ME"
 
 ssh_public_keys = [
   "ssh-ed25519 AAAA... raphael@example", # CHANGE ME: your public key

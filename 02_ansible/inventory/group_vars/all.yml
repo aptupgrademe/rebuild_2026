@@ -1,0 +1,38 @@
+---
+# =============================================================================
+# RKE2 / Kubernetes cluster settings
+# =============================================================================
+
+# CIDR for pod networking (RKE2's default CNI is Canal = Flannel + Calico
+# policy enforcement). Same default range as K3s/Flannel.
+rke2_cluster_cidr: "10.42.0.0/16"
+
+# CIDR for Kubernetes Services (ClusterIPs). Same default range as K3s.
+rke2_service_cidr: "10.43.0.0/16"
+
+# =============================================================================
+# RKE2 version – pinned (not "latest") so upgrades are deliberate and
+# reproducible, same pattern as k3s_version in www_k3s. roles/rke2_server and
+# roles/rke2_agent compare this against the installed version and
+# install/upgrade in place (official install script + service restart) if
+# they differ.
+# Verify latest stable (non -rcN) release: https://github.com/rancher/rke2/releases
+# =============================================================================
+rke2_version: "v1.36.2+rke2r1"
+
+# =============================================================================
+# Seed VM (HP1-seed01) tooling versions – pinned, same reasoning as
+# rke2_version above: deliberate, reproducible upgrades instead of "latest".
+# =============================================================================
+
+# Verify latest: https://releases.hashicorp.com/terraform/ – keep in sync with
+# whatever 01_terraform/ is actually being applied with.
+terraform_version: "1.15.8"
+
+# Kubernetes apt repo (pkgs.k8s.io) minor-version track for kubectl. Only the
+# minor version needs to match the RKE2 cluster's (rke2_version above splits
+# to v1.36.x) – kubectl is skew-tolerant within +/-1 minor of the API server.
+kubectl_minor_version: "v1.36"
+
+# Verify latest: https://github.com/helm/helm/releases – same pin as www_k3s.
+helm_version: "v4.2.3"

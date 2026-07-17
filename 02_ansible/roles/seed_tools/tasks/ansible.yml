@@ -1,0 +1,13 @@
+---
+# =============================================================================
+# Ansible – installed from the Ubuntu repos (ansible-core + the full
+# `ansible` community-collections bundle), so this VM can itself drive
+# 02_ansible/ and any future Ansible projects in this homelab.
+# =============================================================================
+
+- name: Ansible | Install ansible
+  ansible.builtin.apt:
+    name: ansible
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
