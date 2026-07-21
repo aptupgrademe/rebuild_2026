@@ -32,7 +32,7 @@ resource "proxmox_download_file" "ubuntu_cloud_image_hp2" {
   provider = proxmox.hp2
 
   content_type = "iso"
-  datastore_id = var.image_datastore_id
+  datastore_id = var.hp2_datastore_id
   node_name    = var.hp2_proxmox_node
   url          = var.ubuntu_cloud_image_url
   file_name    = "noble-server-cloudimg-amd64.img"
@@ -43,7 +43,7 @@ resource "proxmox_virtual_environment_file" "guest_agent_vendor_data_hp2" {
   provider = proxmox.hp2
 
   content_type = "snippets"
-  datastore_id = var.image_datastore_id
+  datastore_id = var.hp2_datastore_id
   node_name    = var.hp2_proxmox_node
 
   source_raw {
@@ -83,7 +83,7 @@ resource "proxmox_virtual_environment_vm" "vm_hp2" {
   }
 
   disk {
-    datastore_id = var.vm_datastore_id
+    datastore_id = var.hp2_datastore_id
     file_id      = proxmox_download_file.ubuntu_cloud_image_hp2.id
     interface    = "scsi0"
     size         = each.value.disk_gb
@@ -104,7 +104,7 @@ resource "proxmox_virtual_environment_vm" "vm_hp2" {
   }
 
   initialization {
-    datastore_id        = var.vm_datastore_id
+    datastore_id        = var.hp2_datastore_id
     vendor_data_file_id = proxmox_virtual_environment_file.guest_agent_vendor_data_hp2.id
 
     ip_config {
@@ -120,6 +120,7 @@ resource "proxmox_virtual_environment_vm" "vm_hp2" {
 
     user_account {
       username = var.vm_username
+      password = var.vm_password
       keys     = var.ssh_public_keys
     }
   }
@@ -127,6 +128,12 @@ resource "proxmox_virtual_environment_vm" "vm_hp2" {
   lifecycle {
     ignore_changes = [
       disk[0].file_id,
+      # The "-hp2" storage-ID rename (post-clustering, see hp2_datastore_id
+      # in variables.tf) recreated the vendor-data file resource with a new
+      # ID; without ignoring it here, Terraform would force-replace this
+      # already-running VM just to pick up the new (but content-identical)
+      # vendor_data_file_id.
+      initialization[0].vendor_data_file_id,
     ]
   }
 }

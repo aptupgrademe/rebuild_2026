@@ -102,9 +102,21 @@ variable "hp3_proxmox_ssh_password" {
 }
 
 variable "hp3_datastore_id" {
-  description = "Storage ID on HP3 used for VM disks, the cloud image, and cloud-init snippets (must be set up on the RAID5 pool when Proxmox VE is installed)"
+  description = "Storage ID on HP3 used for VM disks and cloud-init data (the RAID5/raidz1 ZFS pool). Named 'data-hp3', not 'data' -- HP1/HP2/HP3 are now clustered (see homelab cluster docs), and storage IDs must be unique cluster-wide, so each host's otherwise-identically-named 'data' storage got a per-host suffix."
   type        = string
-  default     = "data"
+  default     = "data-hp3"
+}
+
+variable "hp3_image_datastore_id" {
+  description = "Storage ID on HP3 the cloud image/snippets are uploaded to. HP3's 'data-hp3' is a zfspool (content: images,rootdir only) -- it can't hold ISOs/snippets, so those go on HP3's 'local' (dir storage, content vztmpl,iso,backup,snippets)."
+  type        = string
+  default     = "local"
+}
+
+variable "hp2_datastore_id" {
+  description = "Storage ID on HP2 used for VM disks, the cloud image, and cloud-init snippets. Named 'data-hp2', not 'data' -- see hp3_datastore_id for why."
+  type        = string
+  default     = "data-hp2"
 }
 
 variable "proxmox_node" {
@@ -159,6 +171,12 @@ variable "vm_username" {
   description = "Initial username created on all VMs via cloud-init"
   type        = string
   default     = "ubuntu"
+}
+
+variable "vm_password" {
+  description = "Password for vm_username, set via cloud-init on all Linux VMs -- SSH keys are still the primary login, this only enables local console (VNC/noVNC) access from the Proxmox UI, where key-based auth isn't possible."
+  type        = string
+  sensitive   = true
 }
 
 variable "ssh_public_keys" {

@@ -27,3 +27,8 @@ hp3_proxmox_ssh_password     = "REPLACE_ME"
 ssh_public_keys = [
   "ssh-ed25519 AAAA... raphael@example", # CHANGE ME: your public key
 ]
+
+# Console/VNC login password for the "ubuntu" user on Linux VMs (SSH keys
+# remain the primary login; this only enables local console access from the
+# Proxmox UI, where key-based auth isn't possible).
+vm_password = "REPLACE_ME" # CHANGE ME

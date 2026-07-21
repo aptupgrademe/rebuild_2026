@@ -1,0 +1,11 @@
+---
+# =============================================================================
+# Host variables – HP3-k8s-cp03
+#
+# Third RKE2 control-plane ("server") node – joins HP1-k8s-cp01 as an HA
+# server using the token/URL fetched live from it during the play (see
+# roles/rke2_server), same as HP1-k8s-cp02. No secrets are stored here.
+#
+# ansible_host lives in inventory/hosts.yml (not secret – internal
+# 192.168.10.0/24). No further per-node overrides are needed.
+# =============================================================================

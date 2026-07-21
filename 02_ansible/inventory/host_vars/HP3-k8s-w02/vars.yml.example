@@ -1,0 +1,10 @@
+---
+# =============================================================================
+# Host variables – HP3-k8s-w02
+#
+# RKE2 worker ("agent") node – joins via cp01's token/URL fetched live
+# during the play (see roles/rke2_agent). No secrets are stored here.
+#
+# ansible_host lives in inventory/hosts.yml (not secret – internal
+# 192.168.10.0/24). No further per-node overrides are needed.
+# =============================================================================

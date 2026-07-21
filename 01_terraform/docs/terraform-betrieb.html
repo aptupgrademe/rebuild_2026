@@ -332,29 +332,36 @@
 <div class="arch">
 <span class="c-host">provider "proxmox"          → HP1  (192.168.10.30)</span>
 <span class="c-host">provider "proxmox" (hp2)    → HP2  (192.168.10.40)</span>
-<span class="c-host">provider "proxmox" (hp3)    → HP3  (192.168.10.50, noch nicht neu aufgesetzt)</span>
+<span class="c-host">provider "proxmox" (hp3)    → HP3  (192.168.10.50)</span>
 
 <span class="c-pod">resource "proxmox_virtual_environment_vm" "vm"      → 7 VMs auf HP1</span>
 <span class="c-pod">resource "proxmox_virtual_environment_vm" "vm_hp2"  → 3 VMs auf HP2</span>
-<span class="c-pod">resource "proxmox_virtual_environment_vm" "vm_hp3"  → 1 VM auf HP3 (inaktiv)</span>
+<span class="c-pod">resource "proxmox_virtual_environment_vm" "vm_hp3"  → 6 VMs auf HP3</span>
 </div>
 <p>
-  Die drei Hosts sind <strong>kein</strong> gemeinsamer Proxmox-Cluster –
-  jeder hat seine eigene Management-IP und eigene Zugangsdaten, deshalb
-  werden sie als unabhängige Provider-Konfigurationen angesprochen statt als
-  gemeinsamer <code>node_name</code> auf einem Endpoint. Sollten sie später
-  zu einem echten Proxmox-Cluster zusammengeschlossen werden, ließe sich
-  dieses Modul auf einen einzigen Provider-Block mit VM-spezifischen
-  <code>node_name</code>-Werten reduzieren.
+  Terraform spricht jeden Host weiterhin als eigene Provider-Konfiguration an
+  (eigener API-Endpoint, eigenes Token, eigener <code>ssh</code>-Block) –
+  das hat sich nicht geändert. Betrieblich sind HP1, HP2 und HP3 aber jetzt
+  ein einziger <strong>Proxmox-Cluster</strong> namens <code>homelab</code>
+  (corosync/knet, quorate) – eine gemeinsame Web-UI/API statt drei getrennter
+  Management-Ebenen.
 </p>
 <div class="callout callout-warn">
-  <strong>HP3 ist vorbereitet, aber nicht aktiv</strong>
-  HP3 läuft aktuell noch als bare-metal GitLab-Server, Proxmox VE ist dort
-  nicht installiert. Provider-Block, VM-Ressource und Variablen existieren
-  bereits in <code>vms_hp3.tf</code>, sind aber über
-  <code>var.hp3_enabled</code> (Default <code>false</code>) deaktiviert,
-  damit ein normaler <code>terraform plan</code> für HP1/HP2 nie versucht,
-  HP3 zu erreichen. Siehe <a href="#roadmap">Roadmap</a>.
+  <strong>Durch das Clustering kollidieren die Storage-IDs pro Host</strong>
+  Vor dem Clustering hatte jeder Host ein eigenes, unabhängiges Storage
+  namens <code>data</code> (physisch ein anderes Laufwerk/Pool pro Maschine,
+  aber Terraforms Variablen <code>vm_datastore_id</code>/
+  <code>image_datastore_id</code> gingen davon aus, der Name sei
+  austauschbar). In einem geclusterten <code>/etc/pve/storage.cfg</code> gibt
+  es aber nur noch eine gemeinsame Datei – Storage-IDs müssen daher
+  cluster-weit eindeutig sein: HP1 behielt <code>data</code>, HP2 wurde zu
+  <code>data-hp2</code>, HP3 zu <code>data-hp3</code> (eigene Variablen
+  <code>hp2_datastore_id</code>/<code>hp3_datastore_id</code>). Der Beitritt
+  eines Nodes zu einem bestehenden Cluster ersetzt außerdem dessen komplette
+  lokale <code>/etc/pve</code>-Konfiguration (VM-Configs, storage.cfg,
+  API-Tokens) durch die des Clusters – die eigenen API-Token-Secrets von
+  HP2/HP3 von vor dem Clustering funktionieren nicht mehr; alle drei Hosts
+  authentifizieren sich jetzt mit HP1s ursprünglichem Token.
 </div>
 </section>
 
@@ -403,7 +410,7 @@
   <tr><td><code>variables.tf</code></td><td>Alle Eingabevariablen – Verbindungsdaten, Netzwerk-Defaults, VM-spezifische Werte</td></tr>
   <tr><td><code>vms.tf</code></td><td>HP1: Cloud-Image-Download, Vendor-Data-Snippet, die 7 VMs</td></tr>
   <tr><td><code>vms_hp2.tf</code></td><td>Gleiches Muster für die 3 VMs auf HP2</td></tr>
-  <tr><td><code>vms_hp3.tf</code></td><td>Gleiches Muster für die geplante PBS-VM auf HP3, über <code>hp3_enabled</code> deaktiviert</td></tr>
+  <tr><td><code>vms_hp3.tf</code></td><td>Gleiches Muster für HP3s 6 VMs (PBS, Pi-hole, 3 RKE2-Nodes, NAS/SMB), über <code>hp3_enabled</code> geschaltet</td></tr>
   <tr><td><code>outputs.tf</code></td><td><code>vm_ips</code>/<code>vm_ids</code>-Maps, über alle drei Hosts zusammengeführt</td></tr>
   <tr><td><code>terraform.tfvars</code></td><td><strong>Echte Zugangsdaten.</strong> Bewusst nicht gitignored – versioniert, aber ausschließlich zum internen Remote gepusht. Siehe <a href="#sicherheit">Sicherheit</a>.</td></tr>
   <tr><td><code>terraform.tfvars.example</code></td><td>Gleiche Variablennamen mit Platzhalterwerten, unbedenklich zu veröffentlichen</td></tr>
@@ -414,11 +421,14 @@
 <table>
   <tr><th>Variable</th><th>Default</th><th>Hinweis</th></tr>
   <tr><td><code>proxmox_node</code> / <code>hp2_proxmox_node</code> / <code>hp3_proxmox_node</code></td><td><code>HP1</code> / <code>HP2</code> / <code>HP3</code></td><td>Groß-/Kleinschreibung relevant – muss exakt dem Node-Namen in der Proxmox-UI entsprechen</td></tr>
-  <tr><td><code>vm_datastore_id</code> / <code>image_datastore_id</code></td><td><code>data</code></td><td>Storage-Pool für Disks, Cloud-Image und Cloud-Init-Snippets (unterstützt <code>images</code>+<code>iso</code>+<code>snippets</code>)</td></tr>
+  <tr><td><code>vm_datastore_id</code> / <code>image_datastore_id</code></td><td><code>data</code></td><td>HP1s Storage-Pool für Disks, Cloud-Image und Cloud-Init-Snippets (dir-Storage, unterstützt <code>images</code>+<code>iso</code>+<code>snippets</code>)</td></tr>
+  <tr><td><code>hp2_datastore_id</code></td><td><code>data-hp2</code></td><td>Das Gegenstück für HP2 – nach dem Clustering umbenannt, siehe Storage-Kollisions-Hinweis unter <a href="#architektur">Architektur</a></td></tr>
+  <tr><td><code>hp3_datastore_id</code></td><td><code>data-hp3</code></td><td>HP3s VM-Disk-Storage – ein ZFS-<em>raidz1</em>-Pool über die 3×2TB-SSDs (Content: nur <code>images</code>/<code>rootdir</code>)</td></tr>
+  <tr><td><code>hp3_image_datastore_id</code></td><td><code>local</code></td><td>Wo HP3s Cloud-Image/Snippets stattdessen landen – der ZFS-Pool kann kein ISO-/Snippet-Content halten</td></tr>
   <tr><td><code>network_gateway</code> / <code>dns_servers</code></td><td><code>192.168.10.1</code></td><td>Bootstrap-DNS, bis HP1-dc01 übernimmt</td></tr>
   <tr><td><code>vm_on_boot</code></td><td><code>true</code></td><td>VMs starten automatisch beim Reboot des Proxmox-Hosts</td></tr>
   <tr><td><code>ssh_public_keys</code></td><td>—</td><td>Pflichtangabe, kein Default; wird dem Cloud-Init-Benutzerkonto jeder VM hinzugefügt</td></tr>
-  <tr><td><code>hp3_enabled</code></td><td><code>false</code></td><td>Hauptschalter für die HP3/PBS-Ressourcen, siehe <a href="#roadmap">Roadmap</a></td></tr>
+  <tr><td><code>hp3_enabled</code></td><td><code>true</code></td><td>Hauptschalter für die HP3-Ressourcen – HP3 ist jetzt ein neu aufgesetzter, geclusterter Proxmox-Node, siehe <a href="#roadmap">Roadmap</a></td></tr>
 </table>
 </section>
 
@@ -442,11 +452,22 @@
   <tr><td><code>HP2-k8s-w03</code></td><td>RKE2 Worker</td><td>192.168.10.43</td><td>8 GB</td><td>100 GB</td><td>4</td></tr>
   <tr><td><code>HP2-k8s-w04</code></td><td>RKE2 Worker</td><td>192.168.10.44</td><td>8 GB</td><td>100 GB</td><td>4</td></tr>
 </table>
-<h3>HP3 (192.168.10.50) <span class="badge badge-yellow">geplant</span></h3>
+<h3>HP3 (192.168.10.50)</h3>
 <table>
   <tr><th>VM</th><th>Rolle</th><th>IP</th><th>RAM</th><th>Disk</th><th>Cores</th></tr>
   <tr><td><code>HP3-pbs01</code></td><td>Proxmox Backup Server</td><td>192.168.10.51</td><td>4 GB</td><td>2000 GB</td><td>4</td></tr>
+  <tr><td><code>HP3-pihole01</code></td><td>DNS-Filter</td><td>192.168.10.52</td><td>1 GB</td><td>20 GB</td><td>1</td></tr>
+  <tr><td><code>HP3-k8s-cp03</code></td><td>RKE2 Control Plane</td><td>192.168.10.53</td><td>8 GB</td><td>80 GB</td><td>4</td></tr>
+  <tr><td><code>HP3-k8s-w01</code></td><td>RKE2 Worker</td><td>192.168.10.54</td><td>8 GB</td><td>150 GB</td><td>4</td></tr>
+  <tr><td><code>HP3-k8s-w02</code></td><td>RKE2 Worker</td><td>192.168.10.55</td><td>8 GB</td><td>150 GB</td><td>4</td></tr>
+  <tr><td><code>HP3-smb01</code></td><td>NAS / SMB-Freigabe</td><td>192.168.10.56</td><td>4 GB</td><td>32 GB + 1 TB Daten-Disk</td><td>2</td></tr>
 </table>
+<p>
+  RKE2 ist jetzt ein 7-Node-HA-Cluster: 3 Control-Plane-Nodes
+  (<code>HP1-k8s-cp01</code>/<code>cp02</code>, <code>HP3-k8s-cp03</code>)
+  und 4 Worker (<code>HP2-k8s-w03</code>/<code>w04</code>,
+  <code>HP3-k8s-w01</code>/<code>w02</code>) – siehe <code>../02_ansible/</code>.
+</p>
 <p>
   VM-IDs folgen dem Schema <code>100 + &lt;letztes IP-Oktett&gt;</code>
   (Proxmox verlangt <code>vm_id &gt;= 100</code>), sodass die ID zugleich ein

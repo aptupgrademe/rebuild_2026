@@ -12,7 +12,7 @@ locals {
       vmid        = 132
       description = "GitLab / Container Registry"
       ip          = "192.168.10.32"
-      memory_mb   = 8192
+      memory_mb   = 12288 # Bumped from the original 8GB directly in Proxmox; adopted here to match reality
       disk_gb     = 120
       cores       = 4
     }
@@ -31,6 +31,7 @@ locals {
       memory_mb   = 2048
       disk_gb     = 40
       cores       = 1
+      started     = false # No application installed yet -- deliberately kept off until phase 2
     }
     "HP1-icinga01" = {
       vmid        = 135
@@ -39,6 +40,7 @@ locals {
       memory_mb   = 4096
       disk_gb     = 60
       cores       = 2
+      started     = false # No application installed yet -- deliberately kept off
     }
     "HP1-k8s-cp01" = {
       vmid        = 136
@@ -96,7 +98,7 @@ resource "proxmox_virtual_environment_vm" "vm" {
   tags          = ["terraform", "rebuild-2026"]
   node_name     = var.proxmox_node
   vm_id         = each.value.vmid
-  started       = var.vm_started
+  started       = try(each.value.started, var.vm_started)
   on_boot       = var.vm_on_boot
   scsi_hardware = "virtio-scsi-single"
 
@@ -151,6 +153,7 @@ resource "proxmox_virtual_environment_vm" "vm" {
 
     user_account {
       username = var.vm_username
+      password = var.vm_password
       keys     = var.ssh_public_keys
     }
   }

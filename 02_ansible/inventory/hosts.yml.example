@@ -6,9 +6,19 @@ all:
           ansible_host: CHANGE_ME      # e.g. 192.168.10.36
         HP1-k8s-cp02:
           ansible_host: CHANGE_ME      # e.g. 192.168.10.37
+        HP3-k8s-cp03:
+          ansible_host: CHANGE_ME      # e.g. 192.168.10.53
     k8s_workers:                       # RKE2 worker ("agent") nodes.
       hosts:
         HP2-k8s-w03:
           ansible_host: CHANGE_ME      # e.g. 192.168.10.43
         HP2-k8s-w04:
           ansible_host: CHANGE_ME      # e.g. 192.168.10.44
+        HP3-k8s-w01:
+          ansible_host: CHANGE_ME      # e.g. 192.168.10.54
+        HP3-k8s-w02:
+          ansible_host: CHANGE_ME      # e.g. 192.168.10.55
+    seed:                              # Dev/tooling VM(s).
+      hosts:
+        HP1-seed01:
+          ansible_host: CHANGE_ME      # e.g. 192.168.10.33
