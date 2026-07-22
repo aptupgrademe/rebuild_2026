@@ -4,15 +4,15 @@
 # variables.tf for why this file's storage IDs have a "-hp3" suffix.
 locals {
   # vmid = 100 + last IP octet, same convention as HP1/HP2
+  # HP3-pbs01 (vmid 151, 192.168.10.51) is deliberately NOT managed here
+  # anymore: it now runs Proxmox Backup Server installed from the official
+  # ISO, not the Ubuntu cloud image this module provisions. The VM was
+  # converted manually (cloud-image disk + cloud-init drive destroyed, a
+  # fresh blank 2000G disk attached, the PBS installer ISO mounted) and
+  # should be removed from Terraform state
+  # (`terraform state rm 'proxmox_virtual_environment_vm.vm_hp3["HP3-pbs01"]'`)
+  # so `apply` doesn't fight the manual install or recreate the deleted disk.
   hp3_vms = {
-    "HP3-pbs01" = {
-      vmid        = 151
-      description = "Proxmox Backup Server"
-      ip          = "192.168.10.51"
-      memory_mb   = 4096
-      disk_gb     = 2000 # RAID5-backed datastore; sized for backups of all HP1+HP2 VMs
-      cores       = 4
-    }
     "HP3-pihole01" = {
       vmid        = 152
       description = "DNS filter"
@@ -72,6 +72,12 @@ resource "proxmox_download_file" "ubuntu_cloud_image_hp3" {
   url          = var.ubuntu_cloud_image_url
   file_name    = "noble-server-cloudimg-amd64.img"
   overwrite    = false
+
+  # `url` isn't readable back from the API -- see the matching comment on
+  # ubuntu_cloud_image in vms.tf.
+  lifecycle {
+    ignore_changes = [url]
+  }
 }
 
 resource "proxmox_virtual_environment_file" "guest_agent_vendor_data_hp3" {
@@ -90,6 +96,12 @@ resource "proxmox_virtual_environment_file" "guest_agent_vendor_data_hp3" {
       packages       = ["qemu-guest-agent"]
       runcmd         = ["systemctl enable --now qemu-guest-agent"]
     })}"
+  }
+
+  # source_raw's content isn't readable back from the API -- see the
+  # matching comment on guest_agent_vendor_data in vms.tf.
+  lifecycle {
+    ignore_changes = [source_raw]
   }
 }
 

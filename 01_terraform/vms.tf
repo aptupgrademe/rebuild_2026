@@ -58,6 +58,15 @@ locals {
       disk_gb     = 80
       cores       = 4
     }
+    "HP1-longhorn01" = {
+      vmid         = 138
+      description  = "Dedicated Longhorn storage node (RKE2 worker)"
+      ip           = "192.168.10.38"
+      memory_mb    = 4096
+      disk_gb      = 32  # OS disk only -- Longhorn data lives on the separate data_disk_gb volume below
+      data_disk_gb = 800 # Mounted at /var/lib/longhorn by Ansible; leaves ~1TB free on HP1's data storage
+      cores        = 2
+    }
   }
 }
 
@@ -68,6 +77,13 @@ resource "proxmox_download_file" "ubuntu_cloud_image" {
   url          = var.ubuntu_cloud_image_url
   file_name    = "noble-server-cloudimg-amd64.img"
   overwrite    = false
+
+  # `url` isn't readable back from the API (write-only, creation-time only),
+  # so importing this resource always shows it changing from "" to the real
+  # value, forcing an unwanted replace. Same fix on the HP2/HP3 counterparts.
+  lifecycle {
+    ignore_changes = [url]
+  }
 }
 
 resource "proxmox_virtual_environment_file" "guest_agent_vendor_data" {
@@ -87,6 +103,13 @@ resource "proxmox_virtual_environment_file" "guest_agent_vendor_data" {
       packages       = ["qemu-guest-agent"]
       runcmd         = ["systemctl enable --now qemu-guest-agent"]
     })}"
+  }
+
+  # Same reasoning as ubuntu_cloud_image above: source_raw's content isn't
+  # read back from the API in a way that matches on import, forcing an
+  # unwanted replace otherwise.
+  lifecycle {
+    ignore_changes = [source_raw]
   }
 }
 
@@ -126,6 +149,22 @@ resource "proxmox_virtual_environment_vm" "vm" {
     queues       = each.value.cores > 1 ? each.value.cores : 0
   }
 
+  # Optional second disk (currently only HP1-longhorn01) -- a blank data
+  # volume, kept separate from the OS disk. Not cloned from the cloud image
+  # (no file_id): created empty, formatted/mounted by Ansible. Same pattern
+  # as HP3-smb01 in vms_hp3.tf.
+  dynamic "disk" {
+    for_each = (try(each.value.data_disk_gb, null) != null && each.value.data_disk_gb > 0) ? [1] : []
+    content {
+      datastore_id = var.vm_datastore_id
+      interface    = "scsi1"
+      size         = each.value.data_disk_gb
+      iothread     = true
+      discard      = "on"
+      ssd          = true
+    }
+  }
+
   network_device {
     bridge  = var.network_bridge
     vlan_id = var.vlan_tag
@@ -161,6 +200,12 @@ resource "proxmox_virtual_environment_vm" "vm" {
   lifecycle {
     ignore_changes = [
       disk[0].file_id,
+      # Matches the same fix in vms_hp2.tf/vms_hp3.tf: without this,
+      # re-importing/replacing guest_agent_vendor_data (its source_raw isn't
+      # readable back from the API, see that resource's own ignore_changes)
+      # would force-replace every already-running HP1 VM just to pick up a
+      # new but content-identical vendor_data_file_id.
+      initialization[0].vendor_data_file_id,
     ]
   }
 }

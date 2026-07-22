@@ -25,6 +25,14 @@ locals {
       disk_gb     = 100
       cores       = 4
     }
+    "HP2-rsync01" = {
+      vmid        = 145
+      description = "rsync target for scheduled backup jobs"
+      ip          = "192.168.10.45"
+      memory_mb   = 2048 # I/O-bound role, not CPU/RAM-bound -- kept modest
+      disk_gb     = 500
+      cores       = 2
+    }
   }
 }
 
@@ -37,6 +45,12 @@ resource "proxmox_download_file" "ubuntu_cloud_image_hp2" {
   url          = var.ubuntu_cloud_image_url
   file_name    = "noble-server-cloudimg-amd64.img"
   overwrite    = false
+
+  # `url` isn't readable back from the API -- see the matching comment on
+  # ubuntu_cloud_image in vms.tf.
+  lifecycle {
+    ignore_changes = [url]
+  }
 }
 
 resource "proxmox_virtual_environment_file" "guest_agent_vendor_data_hp2" {
@@ -53,6 +67,12 @@ resource "proxmox_virtual_environment_file" "guest_agent_vendor_data_hp2" {
       packages       = ["qemu-guest-agent"]
       runcmd         = ["systemctl enable --now qemu-guest-agent"]
     })}"
+  }
+
+  # source_raw's content isn't readable back from the API -- see the
+  # matching comment on guest_agent_vendor_data in vms.tf.
+  lifecycle {
+    ignore_changes = [source_raw]
   }
 }
 

@@ -14,7 +14,7 @@ esac
 z40="0000000000000000000000000000000000000000"
 blocked=0
 
-filename_pattern='(^|/)(terraform\.tfvars(\.json)?|.*\.auto\.tfvars(\.json)?|.*\.tfstate(\.backup)?|.*\.pem|.*\.key|id_rsa|id_ed25519|id_ecdsa|.*\.p12|.*\.pfx|\.env(\..*)?|secrets?/.*|credentials?(\.json|\.yaml|\.yml)?)$'
+filename_pattern='(^|/)(terraform\.tfvars(\.json)?|.*\.auto\.tfvars(\.json)?|.*\.tfstate(\.backup)?|backend\.hcl|.*\.pem|.*\.key|id_rsa|id_ed25519|id_ecdsa|.*\.p12|.*\.pfx|\.env(\..*)?|secrets?/.*|credentials?(\.json|\.yaml|\.yml)?)$'
 content_pattern='BEGIN (RSA|OPENSSH|EC|DSA|PGP) PRIVATE KEY|AKIA[0-9A-Z]{16}|aws_secret_access_key[[:space:]]*='
 
 while read -r local_ref local_sha remote_ref remote_sha; do

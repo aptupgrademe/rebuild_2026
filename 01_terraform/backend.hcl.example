@@ -1,0 +1,13 @@
+# Copy to backend.hcl and fill in a real GitLab project access token.
+# backend.hcl contains a real credential -> only allowed in the internal repo
+# (origin, http://192.168.10.32/homelab/rebuild_2026), never push it to
+# GitHub (public).
+#
+# Create the token: Project rebuild_2026 -> Settings -> Access Tokens ->
+# name "terraform-state-backend", role Maintainer, scope "api". The username
+# can be anything (GitLab's http Terraform backend only checks the token).
+#
+# Used via: terraform init -backend-config=backend.hcl
+
+username = "terraform-state-backend"
+password = "REPLACE_ME" # CHANGE ME, secret
