@@ -64,6 +64,8 @@ storage, redundant monitoring stacks, and a dedicated firewall VM.
   initial Proxmox VMs
 - [`02_ansible/`](02_ansible/) — Ansible playbooks configuring those VMs:
   RKE2 Kubernetes cluster bootstrap, dev/IaC tooling on the seed VM
+- [`03_fluxcd/`](03_fluxcd/) — Notes on the FluxCD GitOps setup; the actual
+  manifests live in the separate `homelab/fluxcd` GitLab repo, not here
 
 This is the public repository: code, configuration, and documentation only.
 Real credentials (API tokens, passwords) are kept exclusively in a private
