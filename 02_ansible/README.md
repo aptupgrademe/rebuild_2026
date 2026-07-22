@@ -9,6 +9,7 @@ inventory, one playbook per VM/VM-group under `playbooks/`.
 | [`playbooks/common.yml`](playbooks/common.yml) | `all` (every Linux VM in the inventory) | Baseline setup, currently the `raphael` personal sudo account (`roles/raphael_user`) – run this first on any newly-added host |
 | [`playbooks/k8s-cluster.yml`](playbooks/k8s-cluster.yml) | `HP1-k8s-cp01`/`cp02`/`HP3-k8s-cp03`, `HP2-k8s-w03`/`w04`/`HP3-k8s-w01`/`w02`/`HP1-longhorn01` | Formats+mounts the Longhorn data disk (`longhorn_nodes`), then bootstraps a 3-server/5-agent HA RKE2 cluster (roadmap item 4) |
 | [`playbooks/seed01.yml`](playbooks/seed01.yml) | `HP1-seed01` (.33) | Installs the IaC/dev tooling used to operate this homelab: git, Terraform, Ansible, kubectl (+ `k` alias/completion), Helm, kubeconfig – for both `ubuntu` and `raphael` (`seed_kube_users`) |
+| [`playbooks/update-all.yml`](playbooks/update-all.yml) | Every Linux VM + `proxmox_hosts` + `pbs_hosts` | `apt full-upgrade` + autoremove/autoclean everywhere, one host at a time; flags (never auto-reboots) hosts needing a reboot afterward |
 
 Windows Server VMs (`HP1-dc01`, `HP2-dc02`) are configured manually, not via
 Ansible – see their entries in `../01_terraform/vms.tf` /
@@ -93,7 +94,8 @@ ssh raphael@192.168.10.33 "sudo -n true && echo sudo OK; k get nodes"
 ├── playbooks/
 │   ├── common.yml               # Baseline (raphael user) on every host -- run first
 │   ├── k8s-cluster.yml          # RKE2 HA bootstrap (see header comment for ordering)
-│   └── seed01.yml               # Dev/IaC tooling on HP1-seed01
+│   ├── seed01.yml               # Dev/IaC tooling on HP1-seed01
+│   └── update-all.yml           # apt full-upgrade everywhere, incl. Proxmox/PBS hosts
 │
 └── roles/
     ├── raphael_user/             # Personal sudo account, every Linux VM
@@ -108,9 +110,14 @@ ssh raphael@192.168.10.33 "sudo -n true && echo sudo OK; k get nodes"
     │   ├── tasks/{main,install_rke2}.yml
     │   ├── templates/config.yaml.j2
     │   └── handlers/main.yml
-    └── seed_tools/              # git, Terraform, Ansible, kubectl (+ k alias), Helm + cluster kubeconfig
-        ├── defaults/main.yml    # seed_kube_users: [ubuntu, raphael]
-        └── tasks/{main,git,terraform,ansible,kubectl,helm,kubeconfig}.yml
+    ├── seed_tools/              # git, Terraform, Ansible, kubectl (+ k alias), Helm + cluster kubeconfig
+    │   ├── defaults/main.yml    # seed_kube_users: [ubuntu, raphael]
+    │   └── tasks/{main,git,terraform,ansible,kubectl,helm,kubeconfig}.yml
+    └── apt_upgrade/             # Full apt upgrade + cleanup, never reboots
+        ├── defaults/main.yml
+        ├── meta/main.yml
+        ├── readme.md
+        └── tasks/main.yml
 ```
 
 ---

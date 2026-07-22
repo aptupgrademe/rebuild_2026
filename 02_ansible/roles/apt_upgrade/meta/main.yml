@@ -1,0 +1,16 @@
+galaxy_info:
+  author: raphael
+  description: Full apt upgrade + cleanup for any Debian/Ubuntu host -- Linux VMs, Proxmox VE hosts, and Proxmox Backup Server
+  license: MIT
+  min_ansible_version: "2.10"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - "24.04"
+    - name: Debian
+      versions:
+        - "12"
+        - "13"
+  galaxy_tags: []
+
+dependencies: []

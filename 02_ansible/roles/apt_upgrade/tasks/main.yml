@@ -1,0 +1,59 @@
+---
+# =============================================================================
+# Role: apt_upgrade
+# Purpose: Full apt upgrade + cleanup on any Debian/Ubuntu host -- Proxmox VE
+#          and PBS are Debian underneath, so the same role covers the Linux
+#          VMs, the 3 hypervisors, and PBS. Never reboots -- see
+#          playbooks/update-all.yml for why.
+# =============================================================================
+
+
+# -----------------------------------------------------------------------------
+# STEP 1: Refresh the package index
+# -----------------------------------------------------------------------------
+- name: Upgrade | Update apt package index
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 0
+
+
+# -----------------------------------------------------------------------------
+# STEP 2: Full-upgrade all packages
+# -----------------------------------------------------------------------------
+# "full-upgrade" (dist-upgrade), not a plain "upgrade": a plain upgrade
+# refuses to remove packages, which blocks it on anything that needs a
+# kernel meta-package transition or a library soname bump.
+- name: Upgrade | Full-upgrade all packages
+  ansible.builtin.apt:
+    upgrade: full
+
+
+# -----------------------------------------------------------------------------
+# STEP 3: Clean up
+# -----------------------------------------------------------------------------
+- name: Upgrade | Remove packages no longer needed
+  ansible.builtin.apt:
+    autoremove: true
+
+- name: Upgrade | Clean up downloaded package files
+  ansible.builtin.apt:
+    autoclean: true
+
+
+# -----------------------------------------------------------------------------
+# STEP 4: Flag (never act on) a pending reboot
+# -----------------------------------------------------------------------------
+# /var/run/reboot-required is the standard Debian/Ubuntu marker, written by
+# any package (typically the kernel, libc, or systemd) whose postinst knows
+# a running process still has the old version mapped in. Reading it is the
+# same check `/usr/lib/update-notifier/update-motd-reboot-required` uses to
+# print the login-banner warning.
+- name: Upgrade | Check whether a reboot is required
+  ansible.builtin.stat:
+    path: /var/run/reboot-required
+  register: apt_upgrade_reboot_required
+
+- name: Upgrade | Flag hosts that need a reboot
+  ansible.builtin.debug:
+    msg: "REBOOT REQUIRED on {{ inventory_hostname }} after this upgrade -- not rebooting automatically, see playbooks/update-all.yml"
+  when: apt_upgrade_reboot_required.stat.exists

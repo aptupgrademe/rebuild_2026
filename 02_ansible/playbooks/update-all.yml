@@ -1,0 +1,68 @@
+# =============================================================================
+# Playbook: update-all.yml
+# Purpose:  Full apt upgrade across every Debian/Ubuntu box in this homelab --
+#           the Linux VMs, the 3 Proxmox VE hosts, and Proxmox Backup Server.
+#
+# Runs `apt full-upgrade` + autoremove/autoclean on each host, one at a time
+# per group (serial: 1). An apt upgrade can restart daemons (sshd,
+# containerd, ...) even without a reboot, so serial avoids ever taking
+# multiple etcd members, RKE2 workers/Longhorn replicas, or Proxmox nodes
+# through that at the same moment.
+#
+# Deliberately does NOT reboot anything, even when the kernel was updated:
+#   - Rebooting a Proxmox host takes every VM running on it down with it.
+#   - Rebooting a k8s node needs draining first (cordon, evict, uncordon).
+# Each host is flagged instead (apt_upgrade role) if /var/run/reboot-required
+# exists after the upgrade. Reboot on your own schedule once you've read the
+# flags:
+#   ansible-playbook update-all.yml --limit <vm> --tags apt_upgrade   # re-check
+#   ssh ubuntu@<vm> "sudo reboot"                                     # VM
+#   qm shutdown <vmid> && (wait) && power back on via Proxmox UI       # Proxmox host
+#
+# Not covered:
+#   - Windows VMs (HP1-dc01, HP2-dc02) -- see 02_ansible/README.md for why
+#     they're excluded from Ansible entirely.
+#
+# Usage:
+#   ansible-playbook playbooks/update-all.yml -i inventory/hosts.yml
+#   ansible-playbook playbooks/update-all.yml -i inventory/hosts.yml --limit k8s_cp
+# =============================================================================
+
+- name: Update RKE2 control-plane nodes
+  hosts: k8s_cp
+  become: true
+  serial: 1
+
+  roles:
+    - { role: apt_upgrade, tags: [apt_upgrade] }
+
+- name: Update RKE2 workers and Longhorn nodes
+  hosts: k8s_workers:longhorn_nodes
+  become: true
+  serial: 1
+
+  roles:
+    - { role: apt_upgrade, tags: [apt_upgrade] }
+
+- name: Update the seed VM and standalone Linux VMs
+  hosts: seed:standalone
+  become: true
+  serial: 1
+
+  roles:
+    - { role: apt_upgrade, tags: [apt_upgrade] }
+
+- name: Update Proxmox VE hosts
+  hosts: proxmox_hosts
+  become: false # already connecting as root, see inventory/hosts.yml.example
+  serial: 1
+
+  roles:
+    - { role: apt_upgrade, tags: [apt_upgrade] }
+
+- name: Update Proxmox Backup Server
+  hosts: pbs_hosts
+  become: false # already connecting as root, see inventory/hosts.yml.example
+
+  roles:
+    - { role: apt_upgrade, tags: [apt_upgrade] }

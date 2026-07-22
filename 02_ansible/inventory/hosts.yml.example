@@ -29,8 +29,9 @@ all:
         HP1-seed01:
           ansible_host: CHANGE_ME      # e.g. 192.168.10.33
     # Everything else -- not clustered, not the seed VM, just plain Linux VMs.
-    # Only playbooks/common.yml (the raphael user) touches this group; each
-    # of these hosts has its own role/tooling outside of Ansible for now.
+    # Only playbooks/common.yml (raphael user) and update-all.yml (apt
+    # upgrades) touch this group; each of these hosts has its own
+    # role/tooling outside of Ansible otherwise.
     standalone:
       hosts:
         HP1-gitlab01:
@@ -45,3 +46,24 @@ all:
           ansible_host: CHANGE_ME      # e.g. 192.168.10.56
         HP2-rsync01:                   # Only once applied via 01_terraform/
           ansible_host: CHANGE_ME      # e.g. 192.168.10.45
+    # The 3 Proxmox VE hypervisors themselves -- not cloud-init VMs, so
+    # ansible_user is root here, not the ubuntu default in ansible.cfg.
+    # Only playbooks/update-all.yml touches this group.
+    proxmox_hosts:
+      vars:
+        ansible_user: root
+      hosts:
+        HP1:
+          ansible_host: CHANGE_ME      # e.g. 192.168.10.30
+        HP2:
+          ansible_host: CHANGE_ME      # e.g. 192.168.10.40
+        HP3:
+          ansible_host: CHANGE_ME      # e.g. 192.168.10.50
+    # Proxmox Backup Server -- manual Debian install from ISO (see the
+    # HP3-pbs01 comment in vms_hp3.tf), root login same as proxmox_hosts.
+    pbs_hosts:
+      vars:
+        ansible_user: root
+      hosts:
+        HP3-pbs01:
+          ansible_host: CHANGE_ME      # e.g. 192.168.10.51
