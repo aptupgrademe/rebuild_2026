@@ -303,11 +303,11 @@
   </div>
   <div class="card">
     <div class="label">Verwaltete Hosts</div>
-    <div class="value">HP1, HP2 (live), HP3 (vorbereitet)</div>
+    <div class="value">HP1, HP2, HP3 (geclustert)</div>
   </div>
   <div class="card">
     <div class="label">Angelegte VMs</div>
-    <div class="value">10 live, 1 vorbereitet</div>
+    <div class="value">16 gesamt (2 bewusst gestoppt)</div>
   </div>
 </div>
 <div class="callout callout-info">
@@ -334,9 +334,9 @@
 <span class="c-host">provider "proxmox" (hp2)    → HP2  (192.168.10.40)</span>
 <span class="c-host">provider "proxmox" (hp3)    → HP3  (192.168.10.50)</span>
 
-<span class="c-pod">resource "proxmox_virtual_environment_vm" "vm"      → 7 VMs auf HP1</span>
-<span class="c-pod">resource "proxmox_virtual_environment_vm" "vm_hp2"  → 3 VMs auf HP2</span>
-<span class="c-pod">resource "proxmox_virtual_environment_vm" "vm_hp3"  → 6 VMs auf HP3</span>
+<span class="c-pod">resource "proxmox_virtual_environment_vm" "vm"      → 6 VMs auf HP1 (+ HP1-dc01, manuell)</span>
+<span class="c-pod">resource "proxmox_virtual_environment_vm" "vm_hp2"  → 4 VMs auf HP2 (+ HP2-dc02, manuell)</span>
+<span class="c-pod">resource "proxmox_virtual_environment_vm" "vm_hp3"  → 5 VMs auf HP3 (+ HP3-pbs01, manuell)</span>
 </div>
 <p>
   Terraform spricht jeden Host weiterhin als eigene Provider-Konfiguration an
@@ -408,9 +408,9 @@
   <tr><th>Datei</th><th>Zweck</th></tr>
   <tr><td><code>versions.tf</code></td><td>Terraform-/Provider-Versionsvorgaben, ein <code>provider "proxmox"</code>-Block pro Host</td></tr>
   <tr><td><code>variables.tf</code></td><td>Alle Eingabevariablen – Verbindungsdaten, Netzwerk-Defaults, VM-spezifische Werte</td></tr>
-  <tr><td><code>vms.tf</code></td><td>HP1: Cloud-Image-Download, Vendor-Data-Snippet, die 7 VMs</td></tr>
-  <tr><td><code>vms_hp2.tf</code></td><td>Gleiches Muster für die 3 VMs auf HP2</td></tr>
-  <tr><td><code>vms_hp3.tf</code></td><td>Gleiches Muster für HP3s 6 VMs (PBS, Pi-hole, 3 RKE2-Nodes, NAS/SMB), über <code>hp3_enabled</code> geschaltet</td></tr>
+  <tr><td><code>vms.tf</code></td><td>HP1: Cloud-Image-Download, Vendor-Data-Snippet, die 6 VMs</td></tr>
+  <tr><td><code>vms_hp2.tf</code></td><td>Gleiches Muster für die 4 VMs auf HP2 (2 RKE2-Worker, 1 rsync-Ziel)</td></tr>
+  <tr><td><code>vms_hp3.tf</code></td><td>Gleiches Muster für HP3s 5 VMs (Pi-hole, 3 RKE2-Nodes, NAS/SMB), über <code>hp3_enabled</code> geschaltet</td></tr>
   <tr><td><code>outputs.tf</code></td><td><code>vm_ips</code>/<code>vm_ids</code>-Maps, über alle drei Hosts zusammengeführt</td></tr>
   <tr><td><code>terraform.tfvars</code></td><td><strong>Echte Zugangsdaten.</strong> Bewusst nicht gitignored – versioniert, aber ausschließlich zum internen Remote gepusht. Siehe <a href="#sicherheit">Sicherheit</a>.</td></tr>
   <tr><td><code>terraform.tfvars.example</code></td><td>Gleiche Variablennamen mit Platzhalterwerten, unbedenklich zu veröffentlichen</td></tr>
@@ -451,11 +451,12 @@
   <tr><td><code>HP2-dc02</code></td><td>AD / DNS / Global Catalog <span class="badge badge-blue">Windows Server, manuell</span></td><td>192.168.10.42</td><td>4 GB</td><td>60 GB</td><td>2</td></tr>
   <tr><td><code>HP2-k8s-w03</code></td><td>RKE2 Worker</td><td>192.168.10.43</td><td>8 GB</td><td>100 GB</td><td>4</td></tr>
   <tr><td><code>HP2-k8s-w04</code></td><td>RKE2 Worker</td><td>192.168.10.44</td><td>8 GB</td><td>100 GB</td><td>4</td></tr>
+  <tr><td><code>HP2-rsync01</code></td><td>rsync-Ziel für regelmäßige Backup-Jobs <span class="badge badge-yellow">in Terraform, noch nicht angewendet</span></td><td>192.168.10.45</td><td>2 GB</td><td>500 GB</td><td>2</td></tr>
 </table>
 <h3>HP3 (192.168.10.50)</h3>
 <table>
   <tr><th>VM</th><th>Rolle</th><th>IP</th><th>RAM</th><th>Disk</th><th>Cores</th></tr>
-  <tr><td><code>HP3-pbs01</code></td><td>Proxmox Backup Server</td><td>192.168.10.51</td><td>4 GB</td><td>2000 GB</td><td>4</td></tr>
+  <tr><td><code>HP3-pbs01</code></td><td>Proxmox Backup Server <span class="badge badge-blue">von ISO installiert, manuell</span></td><td>192.168.10.51</td><td>4 GB</td><td>2000 GB</td><td>4</td></tr>
   <tr><td><code>HP3-pihole01</code></td><td>DNS-Filter</td><td>192.168.10.52</td><td>1 GB</td><td>20 GB</td><td>1</td></tr>
   <tr><td><code>HP3-k8s-cp03</code></td><td>RKE2 Control Plane</td><td>192.168.10.53</td><td>8 GB</td><td>80 GB</td><td>4</td></tr>
   <tr><td><code>HP3-k8s-w01</code></td><td>RKE2 Worker</td><td>192.168.10.54</td><td>8 GB</td><td>150 GB</td><td>4</td></tr>
@@ -483,6 +484,16 @@
   damit <code>apply</code> sie nicht mehr anfasst. Siehe den Kommentar über
   ihren (jetzt fehlenden) Einträgen in <code>vms.tf</code> /
   <code>vms_hp2.tf</code>.
+</p>
+<p>
+  <code>HP3-pbs01</code> durchlief denselben Umbau, nur später und aus einem
+  anderen Grund: Sobald Proxmox Backup Server tatsächlich irgendwo laufen
+  musste, wurden seine Terraform-angelegte Cloud-Init-Disk und das
+  Cloud-Init-Laufwerk gelöscht, eine frische leere 2000-GB-Disk angehängt
+  und die offizielle <code>proxmox-backup-server_4.2-1.iso</code>
+  eingehängt und über die Konsole installiert. Auch dieser Eintrag ist jetzt
+  aus dem Terraform-State entfernt – siehe den Kommentar über dem (jetzt
+  fehlenden) Eintrag in <code>vms_hp3.tf</code>.
 </p>
 </section>
 
@@ -664,17 +675,28 @@ runcmd:
 </section>
 
 <section id="roadmap">
-<h2>Roadmap: HP3 / Proxmox Backup Server</h2>
+<h2>Status: HP3-Migration &amp; Proxmox Backup Server</h2>
 <p>
-  HP3 läuft aktuell noch als bare-metal GitLab-Server. Der Plan:
+  Die Migration von HP3 weg vom alten bare-metal-GitLab ist abgeschlossen:
 </p>
 <ol class="steps">
-  <li>GitLab (Software + Repository-Daten) auf <code>HP1-gitlab01</code> migrieren, die dafür bereits angelegte VM.</li>
-  <li>Die migrierte GitLab-Instanz verifizieren, inklusive des <code>internal</code>-Branches genau dieses Repositories.</li>
-  <li>HP3 wischen und Proxmox VE installieren, als dritten unabhängigen Node (192.168.10.50) beitreten lassen.</li>
-  <li>Einen Proxmox-API-Token auf HP3 anlegen (derselbe Privilege-Separation-Stolperstein gilt) und <code>hp3_proxmox_*</code> in <code>terraform.tfvars</code> eintragen.</li>
-  <li><code>hp3_enabled = true</code> setzen und <code>terraform apply</code> laufen lassen, um <code>HP3-pbs01</code> hochzuziehen.</li>
+  <li>GitLab (Software + Repository-Daten) auf <code>HP1-gitlab01</code> migriert. Erledigt.</li>
+  <li>Migrierte GitLab-Instanz verifiziert, inklusive des <code>internal</code>-Branches dieses Repositories. Erledigt.</li>
+  <li>HP3 gewischt, Proxmox VE installiert, als dritter Node (192.168.10.50) dem Cluster beigetreten. Erledigt — <code>homelab</code> ist über alle drei Hosts quorate.</li>
+  <li>Proxmox-API-Token auf HP3 angelegt. Erledigt — nach dem Cluster-Beitritt authentifiziert sich HP3 mit HP1s ursprünglichem, cluster-weitem Token (siehe Storage-Kollisions-Hinweis unter <a href="#architektur">Architektur</a>), <code>hp3_proxmox_*</code> verwendet also einfach diesen wieder.</li>
+  <li><code>hp3_enabled = true</code> gesetzt, <code>terraform apply</code> hat alle 6 HP3-VMs hochgezogen. Erledigt — HP3-pbs01, pihole01, k8s-cp03, k8s-w01/w02 und smb01 liefen alle.</li>
+  <li><code>HP3-pbs01</code> von einer reinen Terraform-Ubuntu-VM zu einem echten Proxmox Backup Server umgebaut – Disk und Cloud-Init-Laufwerk gelöscht, frische leere Disk angehängt, offizielle PBS-ISO eingehängt und über die Konsole installiert, danach aus dem Terraform-State entfernt. Erledigt.</li>
 </ol>
+<div class="callout callout-success">
+  <strong>Proxmox Backup Server ist installiert</strong>
+  <code>HP3-pbs01</code> läuft jetzt mit echter PBS-Software, installiert
+  von <code>proxmox-backup-server_4.2-1.iso</code> statt dem
+  Ubuntu-Cloud-Image dieses Moduls – siehe den Hinweis unter
+  <a href="#inventar">VM-Inventar</a>. HP1/HP2/HP3 dort als registriertes
+  Backup-Ziel anzubinden (als <code>pbs</code>-Storage im
+  <code>storage.cfg</code> des Clusters eintragen und Backup-Jobs
+  einrichten) ist der nächste Schritt.
+</div>
 <div class="callout callout-info">
   <strong>Warum PBS auf HP3 statt je einer Instanz pro Host</strong>
   Das 3×2-TB-RAID5 auf HP3 gibt Proxmox Backup Server einen eigenen,

@@ -303,11 +303,11 @@
   </div>
   <div class="card">
     <div class="label">Hosts managed</div>
-    <div class="value">HP1, HP2 (live), HP3 (prepared)</div>
+    <div class="value">HP1, HP2, HP3 (clustered)</div>
   </div>
   <div class="card">
     <div class="label">VMs provisioned</div>
-    <div class="value">10 live, 1 prepared</div>
+    <div class="value">16 total (2 stopped by design)</div>
   </div>
 </div>
 <div class="callout callout-info">
@@ -333,9 +333,9 @@
 <span class="c-host">provider "proxmox" (hp2)    → HP2  (192.168.10.40)</span>
 <span class="c-host">provider "proxmox" (hp3)    → HP3  (192.168.10.50)</span>
 
-<span class="c-pod">resource "proxmox_virtual_environment_vm" "vm"      → 7 VMs on HP1</span>
-<span class="c-pod">resource "proxmox_virtual_environment_vm" "vm_hp2"  → 3 VMs on HP2</span>
-<span class="c-pod">resource "proxmox_virtual_environment_vm" "vm_hp3"  → 6 VMs on HP3</span>
+<span class="c-pod">resource "proxmox_virtual_environment_vm" "vm"      → 6 VMs on HP1 (+ HP1-dc01, manual)</span>
+<span class="c-pod">resource "proxmox_virtual_environment_vm" "vm_hp2"  → 4 VMs on HP2 (+ HP2-dc02, manual)</span>
+<span class="c-pod">resource "proxmox_virtual_environment_vm" "vm_hp3"  → 5 VMs on HP3 (+ HP3-pbs01, manual)</span>
 </div>
 <p>
   Terraform still addresses each host as an independent provider
@@ -407,9 +407,9 @@
   <tr><th>File</th><th>Purpose</th></tr>
   <tr><td><code>versions.tf</code></td><td>Terraform/provider version constraints, one <code>provider "proxmox"</code> block per host</td></tr>
   <tr><td><code>variables.tf</code></td><td>All input variables — connection details, network defaults, per-VM knobs</td></tr>
-  <tr><td><code>vms.tf</code></td><td>HP1: cloud image download, vendor-data snippet, the 7 VMs</td></tr>
-  <tr><td><code>vms_hp2.tf</code></td><td>Same pattern for HP2's 3 VMs</td></tr>
-  <tr><td><code>vms_hp3.tf</code></td><td>Same pattern for HP3's 6 VMs (PBS, Pi-hole, 3 RKE2 nodes, NAS/SMB), gated by <code>hp3_enabled</code></td></tr>
+  <tr><td><code>vms.tf</code></td><td>HP1: cloud image download, vendor-data snippet, the 6 VMs</td></tr>
+  <tr><td><code>vms_hp2.tf</code></td><td>Same pattern for HP2's 4 VMs (2 RKE2 workers, 1 rsync target)</td></tr>
+  <tr><td><code>vms_hp3.tf</code></td><td>Same pattern for HP3's 5 VMs (Pi-hole, 3 RKE2 nodes, NAS/SMB), gated by <code>hp3_enabled</code></td></tr>
   <tr><td><code>outputs.tf</code></td><td><code>vm_ips</code> / <code>vm_ids</code> maps, merged across all three hosts</td></tr>
   <tr><td><code>terraform.tfvars</code></td><td><strong>Real credentials.</strong> Not gitignored on purpose — tracked, but only ever pushed to the internal remote. See <a href="#security">Security</a>.</td></tr>
   <tr><td><code>terraform.tfvars.example</code></td><td>Same variable names with placeholder values, safe to publish</td></tr>
@@ -450,11 +450,12 @@
   <tr><td><code>HP2-dc02</code></td><td>AD / DNS / Global Catalog <span class="badge badge-blue">Windows Server, manual</span></td><td>192.168.10.42</td><td>4 GB</td><td>60 GB</td><td>2</td></tr>
   <tr><td><code>HP2-k8s-w03</code></td><td>RKE2 worker</td><td>192.168.10.43</td><td>8 GB</td><td>100 GB</td><td>4</td></tr>
   <tr><td><code>HP2-k8s-w04</code></td><td>RKE2 worker</td><td>192.168.10.44</td><td>8 GB</td><td>100 GB</td><td>4</td></tr>
+  <tr><td><code>HP2-rsync01</code></td><td>rsync target for scheduled backup jobs <span class="badge badge-yellow">in Terraform, not yet applied</span></td><td>192.168.10.45</td><td>2 GB</td><td>500 GB</td><td>2</td></tr>
 </table>
 <h3>HP3 (192.168.10.50)</h3>
 <table>
   <tr><th>VM</th><th>Role</th><th>IP</th><th>RAM</th><th>Disk</th><th>Cores</th></tr>
-  <tr><td><code>HP3-pbs01</code></td><td>Proxmox Backup Server</td><td>192.168.10.51</td><td>4 GB</td><td>2000 GB</td><td>4</td></tr>
+  <tr><td><code>HP3-pbs01</code></td><td>Proxmox Backup Server <span class="badge badge-blue">installed from ISO, manual</span></td><td>192.168.10.51</td><td>4 GB</td><td>2000 GB</td><td>4</td></tr>
   <tr><td><code>HP3-pihole01</code></td><td>DNS filter</td><td>192.168.10.52</td><td>1 GB</td><td>20 GB</td><td>1</td></tr>
   <tr><td><code>HP3-k8s-cp03</code></td><td>RKE2 control plane</td><td>192.168.10.53</td><td>8 GB</td><td>80 GB</td><td>4</td></tr>
   <tr><td><code>HP3-k8s-w01</code></td><td>RKE2 worker</td><td>192.168.10.54</td><td>8 GB</td><td>150 GB</td><td>4</td></tr>
@@ -479,6 +480,16 @@
   Windows Server ISO mounted — and removed from Terraform state so
   <code>apply</code> no longer touches them. See the comment above their
   (now absent) entries in <code>vms.tf</code> / <code>vms_hp2.tf</code>.
+</p>
+<p>
+  <code>HP3-pbs01</code> went through the same kind of conversion, just
+  later and for a different reason: once Proxmox Backup Server needed to
+  actually run somewhere, its Terraform-provisioned cloud-init disk and
+  cloud-init drive were destroyed, a fresh blank 2000 GB disk was attached,
+  and the official <code>proxmox-backup-server_4.2-1.iso</code> was mounted
+  and installed through the console. It's now removed from Terraform state
+  too — see the comment above its (now absent) entry in
+  <code>vms_hp3.tf</code>.
 </p>
 </section>
 
@@ -652,17 +663,28 @@ runcmd:
 </section>
 
 <section id="roadmap">
-<h2>Roadmap: HP3 / Proxmox Backup Server</h2>
+<h2>Status: HP3 Migration &amp; Proxmox Backup Server</h2>
 <p>
-  HP3 currently still runs the old bare-metal GitLab instance. The plan:
+  HP3's migration off the old bare-metal GitLab instance is complete:
 </p>
 <ol class="steps">
-  <li>Migrate GitLab (software + repository data) onto <code>HP1-gitlab01</code>, the VM already provisioned for it.</li>
-  <li>Verify the migrated GitLab instance, including the <code>internal</code> branch of this very repository.</li>
-  <li>Wipe HP3 and install Proxmox VE, joining it as a third independent node (192.168.10.50).</li>
-  <li>Create a Proxmox API token on HP3 (same privilege-separation gotcha applies) and fill in <code>hp3_proxmox_*</code> in <code>terraform.tfvars</code>.</li>
-  <li>Flip <code>hp3_enabled = true</code> and run <code>terraform apply</code> to bring up <code>HP3-pbs01</code>.</li>
+  <li>GitLab (software + repository data) migrated onto <code>HP1-gitlab01</code>. Done.</li>
+  <li>Migrated GitLab instance verified, including the <code>internal</code> branch of this repository. Done.</li>
+  <li>HP3 wiped, Proxmox VE installed, joined as the cluster's third node (192.168.10.50). Done — <code>homelab</code> is quorate across all three hosts.</li>
+  <li>Proxmox API token created on HP3. Done — after joining the cluster, HP3 authenticates with HP1's original cluster-wide token (see the storage-collision callout under <a href="#architecture">Architecture</a>), so <code>hp3_proxmox_*</code> just reuses it.</li>
+  <li><code>hp3_enabled = true</code>, <code>terraform apply</code> brought up all 6 HP3 VMs. Done — all of HP3-pbs01, pihole01, k8s-cp03, k8s-w01/w02 and smb01 reported <code>running</code>.</li>
+  <li><code>HP3-pbs01</code> converted from a plain Terraform-provisioned Ubuntu VM into an actual Proxmox Backup Server — disk and cloud-init drive wiped, a fresh blank disk attached, the official PBS ISO mounted and installed via the console, then removed from Terraform state. Done.</li>
 </ol>
+<div class="callout callout-success">
+  <strong>Proxmox Backup Server is installed</strong>
+  <code>HP3-pbs01</code> now runs actual PBS software, installed from
+  <code>proxmox-backup-server_4.2-1.iso</code> rather than the Ubuntu cloud
+  image this module provisions — see the callout in
+  <a href="#inventory">VM Inventory</a>. Wiring HP1/HP2/HP3 up to it as a
+  registered backup target (adding it as <code>pbs</code>-type storage in
+  the cluster's <code>storage.cfg</code> and scheduling backup jobs) is the
+  next step.
+</div>
 <div class="callout callout-info">
   <strong>Why PBS on HP3 instead of one instance per host</strong>
   HP3's 3×2 TB RAID5 array gives Proxmox Backup Server its own
