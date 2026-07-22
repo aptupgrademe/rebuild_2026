@@ -1,0 +1,19 @@
+# =============================================================================
+# Playbook: common.yml
+# Baseline setup applied to every Linux VM in the inventory, regardless of
+# its role -- currently just the raphael user (personal sudo account, see
+# roles/raphael_user). Run this first on any newly-added host: seed01.yml's
+# kubectl/kubeconfig setup for the raphael user assumes this already ran.
+#
+#   ansible-playbook playbooks/common.yml -i inventory/hosts.yml
+#
+# Re-running is safe: user/authorized_key/sudoers tasks are all idempotent.
+# =============================================================================
+
+- name: Baseline setup for every Linux VM
+  hosts: all
+  become: true
+  gather_facts: false
+
+  roles:
+    - { role: raphael_user, tags: [raphael_user] }

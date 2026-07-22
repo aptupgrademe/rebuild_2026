@@ -49,6 +49,17 @@
   roles:
     - { role: rke2_server, tags: [rke2_server] }  # Install/join RKE2 server; kubeconfig + kubectl on this node
 
+- name: Prepare dedicated Longhorn data disk
+  hosts: longhorn_nodes
+  become: true
+  gather_facts: false
+  # Runs before rke2_agent below so /var/lib/longhorn is already the
+  # dedicated disk by the time kubelet (and later Longhorn's own DaemonSet)
+  # starts on this node -- see roles/longhorn_disk.
+
+  roles:
+    - { role: longhorn_disk, tags: [longhorn_disk] }
+
 - name: Join RKE2 worker (agent) nodes
   hosts: k8s_workers
   become: true

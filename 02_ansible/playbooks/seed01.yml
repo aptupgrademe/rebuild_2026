@@ -11,9 +11,13 @@
 # Re-running is safe: every install step is idempotent (checked-version /
 # apt-present style, same pattern as the RKE2 roles in k8s-cluster.yml).
 #
-# Requires the RKE2 cluster (k8s-cluster.yml) to already be bootstrapped –
-# the kubeconfig step reads /etc/rancher/rke2/rke2.yaml live from
-# HP1-k8s-cp01.
+# Requires, in order:
+#   1. common.yml already run -- the kubectl/.kube setup below covers both
+#      ubuntu and raphael (seed_kube_users), and the raphael user has to
+#      exist first (see roles/raphael_user).
+#   2. The RKE2 cluster (k8s-cluster.yml) already bootstrapped -- the
+#      kubeconfig step reads /etc/rancher/rke2/rke2.yaml live from
+#      HP1-k8s-cp01.
 # =============================================================================
 
 - name: Install dev/IaC tooling on the seed VM

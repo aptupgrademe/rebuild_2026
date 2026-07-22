@@ -1,0 +1,27 @@
+---
+# =============================================================================
+# Role: longhorn_disk
+# Purpose: Format and mount the dedicated second disk (scsi1, /dev/sdb) at
+#          /var/lib/longhorn, so Longhorn's default-disk auto-detection picks
+#          up the full dedicated volume instead of sharing the OS disk.
+# Target:  HP1-longhorn01 only (the one VM in 01_terraform/vms.tf with
+#          data_disk_gb set) -- see the "longhorn_nodes" inventory group.
+# =============================================================================
+
+- name: longhorn_disk | Format /dev/sdb as ext4 (skips if already formatted)
+  community.general.filesystem:
+    fstype: ext4
+    dev: /dev/sdb
+
+- name: longhorn_disk | Ensure /var/lib/longhorn exists
+  ansible.builtin.file:
+    path: /var/lib/longhorn
+    state: directory
+    mode: "0755"
+
+- name: longhorn_disk | Mount persistently via fstab
+  ansible.posix.mount:
+    path: /var/lib/longhorn
+    src: /dev/sdb
+    fstype: ext4
+    state: mounted

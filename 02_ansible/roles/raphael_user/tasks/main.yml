@@ -1,0 +1,31 @@
+---
+# =============================================================================
+# Role: raphael_user
+# Purpose: Create a personal, named sudo account for raphael on every Linux
+#          VM, instead of doing personal admin work through the shared
+#          "ubuntu" provisioning account cloud-init already creates.
+# Target:  Ubuntu 24.04 (any host in inventory -- Windows hosts aren't
+#          Ansible-managed, see 02_ansible/README.md)
+# =============================================================================
+
+- name: raphael_user | Create the raphael user
+  ansible.builtin.user:
+    name: raphael
+    shell: /bin/bash
+    create_home: true
+    state: present
+
+- name: raphael_user | Authorize SSH key
+  ansible.builtin.authorized_key:
+    user: raphael
+    key: "{{ raphael_ssh_public_key }}"
+    state: present
+
+- name: raphael_user | Grant passwordless sudo
+  ansible.builtin.copy:
+    content: "raphael ALL=(ALL) NOPASSWD:ALL\n"
+    dest: /etc/sudoers.d/raphael
+    owner: root
+    group: root
+    mode: "0440"
+    validate: "visudo -cf %s"

@@ -6,12 +6,14 @@ inventory, one playbook per VM/VM-group under `playbooks/`.
 
 | Playbook | Target | What it does |
 |---|---|---|
-| [`playbooks/k8s-cluster.yml`](playbooks/k8s-cluster.yml) | `HP1-k8s-cp01`/`cp02` (.36/.37), `HP2-k8s-w03`/`w04` (.43/.44) | Bootstraps a 2-server/2-agent HA RKE2 Kubernetes cluster (roadmap item 4) |
-| [`playbooks/seed01.yml`](playbooks/seed01.yml) | `HP1-seed01` (.33) | Installs the IaC/dev tooling used to operate this homelab: git, Terraform, Ansible, kubectl, Helm |
+| [`playbooks/common.yml`](playbooks/common.yml) | `all` (every Linux VM in the inventory) | Baseline setup, currently the `raphael` personal sudo account (`roles/raphael_user`) – run this first on any newly-added host |
+| [`playbooks/k8s-cluster.yml`](playbooks/k8s-cluster.yml) | `HP1-k8s-cp01`/`cp02`/`HP3-k8s-cp03`, `HP2-k8s-w03`/`w04`/`HP3-k8s-w01`/`w02`/`HP1-longhorn01` | Formats+mounts the Longhorn data disk (`longhorn_nodes`), then bootstraps a 3-server/5-agent HA RKE2 cluster (roadmap item 4) |
+| [`playbooks/seed01.yml`](playbooks/seed01.yml) | `HP1-seed01` (.33) | Installs the IaC/dev tooling used to operate this homelab: git, Terraform, Ansible, kubectl (+ `k` alias/completion), Helm, kubeconfig – for both `ubuntu` and `raphael` (`seed_kube_users`) |
 
 Windows Server VMs (`HP1-dc01`, `HP2-dc02`) are configured manually, not via
 Ansible – see their entries in `../01_terraform/vms.tf` /
 `vms_hp2.tf` for why they're excluded from Terraform management too.
+`HP3-pbs01` is the same story now (`vms_hp3.tf`), installed from the PBS ISO.
 
 ---
 
@@ -26,8 +28,12 @@ Ansible – see their entries in `../01_terraform/vms.tf` /
 - Ubuntu Server 24.04, provisioned via `../01_terraform/`
 - Reachable on `192.168.10.0/24`
 
-No `requirements.yml` is needed – every task here uses builtin Ansible
-modules (`apt`, `shell`, `template`, `copy`, `systemd`, `command`, `slurp`).
+No `requirements.yml` is needed – every task here uses modules bundled with
+the `ansible` package installed by `roles/seed_tools` (`apt`, `shell`,
+`template`, `copy`, `systemd`, `command`, `slurp`, plus
+`community.general.filesystem` and `ansible.posix.mount` for
+`roles/longhorn_disk` – both ship in the full `ansible` metapackage, not
+just `ansible-core`).
 
 ---
 
@@ -41,10 +47,14 @@ cp inventory/hosts.yml.example inventory/hosts.yml
 # network, but the file stays gitignored for consistency with the rest of
 # this homelab's Ansible projects).
 
-# 1. Kubernetes cluster first – seed01.yml's kubeconfig step reads from it live.
+# 1. Baseline on every host first – creates the raphael user everywhere,
+#    including hosts seed01.yml's kubectl setup will configure for it.
+ansible-playbook playbooks/common.yml -i inventory/hosts.yml
+
+# 2. Kubernetes cluster next – seed01.yml's kubeconfig step reads from it live.
 ansible-playbook playbooks/k8s-cluster.yml -i inventory/hosts.yml
 
-# 2. Dev tooling on the seed VM
+# 3. Dev tooling on the seed VM
 ansible-playbook playbooks/seed01.yml -i inventory/hosts.yml
 ```
 
@@ -60,6 +70,9 @@ ssh ubuntu@192.168.10.36 \
 
 # Seed VM tooling (kubectl/helm already point at the cluster above)
 ssh ubuntu@192.168.10.33 "git --version; terraform version; ansible --version; kubectl get nodes; helm version"
+
+# raphael user + "k" alias, on any host
+ssh raphael@192.168.10.33 "sudo -n true && echo sudo OK; k get nodes"
 ```
 
 ---
@@ -73,15 +86,20 @@ ssh ubuntu@192.168.10.33 "git --version; terraform version; ansible --version; k
 ├── inventory/
 │   ├── hosts.yml               # Real inventory (gitignored)
 │   ├── hosts.yml.example       # Template – groups k8s_cp / k8s_workers / seed
-│   ├── group_vars/all.yml      # rke2_version, cluster/service CIDRs, seed tool versions
+│   ├── group_vars/all.yml      # rke2_version, cluster/service CIDRs, seed tool versions, raphael_ssh_public_key
 │   └── host_vars/<host>/
 │       └── vars.yml.example    # Per-node overrides (currently none needed)
 │
 ├── playbooks/
-│   ├── k8s-cluster.yml         # RKE2 HA bootstrap (see header comment for ordering)
-│   └── seed01.yml              # Dev/IaC tooling on HP1-seed01
+│   ├── common.yml               # Baseline (raphael user) on every host -- run first
+│   ├── k8s-cluster.yml          # RKE2 HA bootstrap (see header comment for ordering)
+│   └── seed01.yml               # Dev/IaC tooling on HP1-seed01
 │
 └── roles/
+    ├── raphael_user/             # Personal sudo account, every Linux VM
+    │   └── tasks/main.yml
+    ├── longhorn_disk/           # Format/mount the dedicated data disk (HP1-longhorn01 only)
+    │   └── tasks/main.yml
     ├── rke2_server/             # Install/join RKE2 server; kubeconfig + kubectl on the node
     │   ├── tasks/{main,install_rke2}.yml
     │   ├── templates/config.yaml.j2
@@ -90,7 +108,8 @@ ssh ubuntu@192.168.10.33 "git --version; terraform version; ansible --version; k
     │   ├── tasks/{main,install_rke2}.yml
     │   ├── templates/config.yaml.j2
     │   └── handlers/main.yml
-    └── seed_tools/              # git, Terraform, Ansible, kubectl, Helm + cluster kubeconfig
+    └── seed_tools/              # git, Terraform, Ansible, kubectl (+ k alias), Helm + cluster kubeconfig
+        ├── defaults/main.yml    # seed_kube_users: [ubuntu, raphael]
         └── tasks/{main,git,terraform,ansible,kubectl,helm,kubeconfig}.yml
 ```
 

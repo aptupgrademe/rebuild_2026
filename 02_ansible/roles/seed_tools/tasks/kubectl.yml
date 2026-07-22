@@ -32,10 +32,27 @@
     state: present
     update_cache: true
 
-- name: kubectl | Ensure ~/.kube directory exists (for the ubuntu user)
+- name: kubectl | Ensure ~/.kube directory exists for {{ item }}
   ansible.builtin.file:
-    path: /home/ubuntu/.kube
+    path: "/home/{{ item }}/.kube"
     state: directory
-    owner: ubuntu
-    group: ubuntu
+    owner: "{{ item }}"
+    group: "{{ item }}"
     mode: "0700"
+  loop: "{{ seed_kube_users }}"
+
+# "k" is the near-universal kubectl shorthand -- paired with completion so it
+# behaves exactly like `kubectl <TAB>`, not just a shorter thing to type.
+- name: kubectl | Add "k" alias + completion for {{ item }}
+  ansible.builtin.blockinfile:
+    path: "/home/{{ item }}/.bashrc"
+    marker: "# {mark} ANSIBLE MANAGED BLOCK - kubectl alias"
+    block: |
+      source <(kubectl completion bash)
+      alias k=kubectl
+      complete -o default -F __start_kubectl k
+    create: true
+    owner: "{{ item }}"
+    group: "{{ item }}"
+    mode: "0644"
+  loop: "{{ seed_kube_users }}"

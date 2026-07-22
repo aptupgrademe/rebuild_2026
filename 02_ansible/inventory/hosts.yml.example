@@ -18,7 +18,30 @@ all:
           ansible_host: CHANGE_ME      # e.g. 192.168.10.54
         HP3-k8s-w02:
           ansible_host: CHANGE_ME      # e.g. 192.168.10.55
+        HP1-longhorn01:                # Also in longhorn_nodes below
+          ansible_host: CHANGE_ME      # e.g. 192.168.10.38
+    longhorn_nodes:                    # Subset of k8s_workers with a dedicated
+      hosts:                           # data disk (data_disk_gb in vms.tf) for
+        HP1-longhorn01:                # Longhorn -- see roles/longhorn_disk.
+          ansible_host: CHANGE_ME      # e.g. 192.168.10.38
     seed:                              # Dev/tooling VM(s).
       hosts:
         HP1-seed01:
           ansible_host: CHANGE_ME      # e.g. 192.168.10.33
+    # Everything else -- not clustered, not the seed VM, just plain Linux VMs.
+    # Only playbooks/common.yml (the raphael user) touches this group; each
+    # of these hosts has its own role/tooling outside of Ansible for now.
+    standalone:
+      hosts:
+        HP1-gitlab01:
+          ansible_host: CHANGE_ME      # e.g. 192.168.10.32
+        HP1-vault01:
+          ansible_host: CHANGE_ME      # e.g. 192.168.10.34
+        HP1-icinga01:
+          ansible_host: CHANGE_ME      # e.g. 192.168.10.35
+        HP3-pihole01:
+          ansible_host: CHANGE_ME      # e.g. 192.168.10.52
+        HP3-smb01:
+          ansible_host: CHANGE_ME      # e.g. 192.168.10.56
+        HP2-rsync01:                   # Only once applied via 01_terraform/
+          ansible_host: CHANGE_ME      # e.g. 192.168.10.45

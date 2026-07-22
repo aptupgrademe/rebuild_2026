@@ -1,0 +1,8 @@
+---
+# Users on HP1-seed01 that get kubectl/.kube set up. raphael is the personal
+# admin account (see roles/raphael_user; run playbooks/common.yml before this
+# role so the user already exists) -- ubuntu stays too since it's the base
+# provisioning account cloud-init already created.
+seed_kube_users:
+  - ubuntu
+  - raphael
