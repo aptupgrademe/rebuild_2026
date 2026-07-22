@@ -36,10 +36,18 @@
     (security = ads) so it can authenticate real domain accounts
     individually, instead of solving it here with a stored credential.
 
+    Also note: entering the raphael credentials once and ticking "Remember
+    my credentials" at the Windows prompt does NOT avoid the exposure this
+    script avoids -- it just moves it. Windows saves it into that user's
+    Credential Manager vault (DPAPI-protected, tied to their Windows login)
+    on that one PC. Not domain-wide, not synced -- but it does mean the
+    raphael password ends up cached on every PC where someone does this,
+    readable by anyone who can act as that Windows user on that machine.
+
 .NOTES
     Untested against the live domain controller as of writing (no working
     remote PowerShell session was available from the machine that authored
-    this script -- see 03_powershell/README.md). Run it once with
+    this script -- see 04_powershell/README.md). Run it once with
     -WhatIf-style caution the first time: check the printed GPO name/link
     target before trusting it blindly.
 #>
@@ -67,7 +75,7 @@ $gpo = Get-GPO -Name $GpoName -ErrorAction SilentlyContinue
 if (-not $gpo) {
     Write-Host "Creating GPO '$GpoName'..."
     $gpo = New-GPO -Name $GpoName `
-        -Comment "Maps $DriveLetter`: to $SharePath for every domain user at logon (Drive Maps preference). Managed by 03_powershell/Map-SharedDriveGPO.ps1 in rebuild_2026 -- re-run that script after a DC rebuild instead of recreating this by hand."
+        -Comment "Maps $DriveLetter`: to $SharePath for every domain user at logon (Drive Maps preference). Managed by 04_powershell/Map-SharedDriveGPO.ps1 in rebuild_2026 -- re-run that script after a DC rebuild instead of recreating this by hand."
 } else {
     Write-Host "GPO '$GpoName' already exists (Id $($gpo.Id)) -- reusing it."
 }

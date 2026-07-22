@@ -1,4 +1,4 @@
-# 03_powershell
+# 04_powershell
 
 PowerShell scripts that configure the Windows Server / Active Directory side
 of this homelab -- the counterpart to Terraform (VMs) and Ansible
@@ -46,6 +46,18 @@ If real per-user access is needed later without a shared credential, the
 fix belongs on the Samba side -- join `HP3-smb01` to the domain
 (`security = ads`) so it authenticates actual domain accounts individually
 -- not a GPO-side workaround.
+
+Not embedding the password in the GPO doesn't make the exposure disappear,
+it just moves it: the first time a user connects and ticks "Remember my
+credentials" at the Windows prompt, that password lands in **their
+Windows Credential Manager vault** on that PC (DPAPI-protected, tied to
+their Windows login -- not domain-wide, not synced elsewhere). In
+practice the `raphael` password ends up cached on every PC where someone
+does this, readable by anyone who can act as that Windows user on that
+machine. There's no way to map a shared drive for multiple people without
+*some* copy of a credential ending up somewhere; the domain-wide GPO
+(readable by any authenticated domain user by default) is simply a much
+larger blast radius than one person's local credential vault.
 
 ## Status
 

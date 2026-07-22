@@ -66,7 +66,7 @@ storage, redundant monitoring stacks, and a dedicated firewall VM.
   RKE2 Kubernetes cluster bootstrap, dev/IaC tooling on the seed VM
 - [`03_fluxcd/`](03_fluxcd/) — Notes on the FluxCD GitOps setup; the actual
   manifests live in the separate `homelab/fluxcd` GitLab repo, not here
-- [`03_powershell/`](03_powershell/) — PowerShell/Group Policy scripts for
+- [`04_powershell/`](04_powershell/) — PowerShell/Group Policy scripts for
   the Windows Server side (AD, GPOs), the counterpart to Terraform/Ansible
 
 This is the public repository: code, configuration, and documentation only.
