@@ -20,10 +20,14 @@ all:
           ansible_host: CHANGE_ME      # e.g. 192.168.10.55
         HP1-longhorn01:                # Also in longhorn_nodes below
           ansible_host: CHANGE_ME      # e.g. 192.168.10.38
+        HP2-longhorn01:                # Also in longhorn_nodes below
+          ansible_host: CHANGE_ME      # e.g. 192.168.10.46
     longhorn_nodes:                    # Subset of k8s_workers with a dedicated
       hosts:                           # data disk (data_disk_gb in vms.tf) for
         HP1-longhorn01:                # Longhorn -- see roles/longhorn_disk.
           ansible_host: CHANGE_ME      # e.g. 192.168.10.38
+        HP2-longhorn01:
+          ansible_host: CHANGE_ME      # e.g. 192.168.10.46
     seed:                              # Dev/tooling VM(s).
       hosts:
         HP1-seed01:

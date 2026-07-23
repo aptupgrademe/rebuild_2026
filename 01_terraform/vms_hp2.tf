@@ -33,6 +33,15 @@ locals {
       disk_gb     = 500
       cores       = 2
     }
+    "HP2-longhorn01" = {
+      vmid         = 146
+      description  = "Dedicated Longhorn storage node (RKE2 worker)"
+      ip           = "192.168.10.46"
+      memory_mb    = 4096
+      disk_gb      = 32  # OS disk only -- Longhorn data lives on the separate data_disk_gb volume below
+      data_disk_gb = 800 # Mounted at /var/lib/longhorn by Ansible, same pattern as HP1-longhorn01. Fits easily in data-hp2's ~1.7TB free.
+      cores        = 2
+    }
   }
 }
 
@@ -111,6 +120,21 @@ resource "proxmox_virtual_environment_vm" "vm_hp2" {
     discard      = "on"
     ssd          = true
     queues       = each.value.cores > 1 ? each.value.cores : 0
+  }
+
+  # Optional second disk (currently only HP2-longhorn01) -- same pattern as
+  # HP1-longhorn01 in vms.tf: a blank data volume, formatted/mounted by
+  # Ansible, not cloned from the cloud image.
+  dynamic "disk" {
+    for_each = (try(each.value.data_disk_gb, null) != null && each.value.data_disk_gb > 0) ? [1] : []
+    content {
+      datastore_id = var.hp2_datastore_id
+      interface    = "scsi1"
+      size         = each.value.data_disk_gb
+      iothread     = true
+      discard      = "on"
+      ssd          = true
+    }
   }
 
   network_device {

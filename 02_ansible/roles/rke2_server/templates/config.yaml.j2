@@ -21,6 +21,13 @@ tls-san:
 disable:
   - rke2-ingress-nginx
   - rke2-traefik
+
+# Keep control-plane nodes free of normal workloads -- specifically Longhorn,
+# whose replica/engine pods would otherwise happily schedule onto the same
+# disk etcd writes to, with no isolation. RKE2 (unlike kubeadm) does NOT
+# taint server nodes by default, so this has to be set explicitly.
+node-taint:
+  - "node-role.kubernetes.io/control-plane:NoSchedule"
 {% if inventory_hostname != groups['k8s_cp'][0] %}
 
 # Join HP1-k8s-cp01 (the bootstrap server) as an additional HA control-plane
