@@ -35,12 +35,11 @@ locals {
     }
     "HP1-icinga01" = {
       vmid        = 135
-      description = "Monitoring"
+      description = "Monitoring (Icinga2 + Graylog, Docker Compose)"
       ip          = "192.168.10.35"
-      memory_mb   = 4096
+      memory_mb   = 8192 # Bumped from 4096 -- OpenSearch alone wants ~2-4GB heap, plus MongoDB/Graylog/Icinga2 on top
       disk_gb     = 60
       cores       = 2
-      started     = false # No application installed yet -- deliberately kept off
     }
     "HP1-k8s-cp01" = {
       vmid        = 136
